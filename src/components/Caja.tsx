@@ -3,7 +3,7 @@ import type { Caja, Comanda, MovimientoCaja, TipoMovimiento, TotalesCaja } from 
 import { FORMAS_PAGO, TIPOS_MOVIMIENTO } from '../types'
 import { repo } from '../data'
 import { useApp, useCierreCiegas, useLocalActivo } from '../store/app'
-import { calcularTotales, cobradoPorForma, TURNOS_DEFECTO, turnoQueBloquea, turnoSugerido, ventasPorGrupo } from '../lib/caja'
+import { calcularTotales, cobradoPorForma, TURNOS_DEFECTO, turnoQueBloquea, turnoSugerido, turnosUsados, ventasPorGrupo } from '../lib/caja'
 import { fecha, hora, money } from '../lib/format'
 import { minutosDelivery } from '../lib/estados'
 import { Btn, Campo, Confirmar, Modal, inputBase, inputCls } from './ui'
@@ -22,9 +22,26 @@ export function CajaCerrada() {
   const ciegas = useCierreCiegas()
   const turnos = useLocalActivo()?.turnos ?? TURNOS_DEFECTO
   const nombres = turnos.map(t => t.nombre)
-  const [turno, setTurno] = useState(() => turnoSugerido(turnos))
-  const [ultima, setUltima] = useState<Caja | null | undefined>(undefined)
   const [recientes, setRecientes] = useState<Caja[]>([])
+  // El turno se sugiere según la hora y se actualiza solo (la pantalla puede quedar abierta desde
+  // la noche anterior). Si alguien elige otro a mano, vale hasta que cambie la sugerencia.
+  const [reloj, setReloj] = useState(() => new Date())
+  useEffect(() => {
+    const tic = () => setReloj(new Date())
+    const id = setInterval(tic, 30_000)
+    window.addEventListener('focus', tic)
+    return () => { clearInterval(id); window.removeEventListener('focus', tic) }
+  }, [])
+  const sugeridoHora = turnoSugerido(turnos, reloj, turnosUsados(recientes))
+  // Si el de la hora ya no se puede abrir hoy, el siguiente que sí
+  const sugerido = !esAdmin && turnoQueBloquea(sugeridoHora, recientes, turnos, reloj.toISOString())
+    ? nombres.slice(nombres.indexOf(sugeridoHora)).find(x => !turnoQueBloquea(x, recientes, turnos, reloj.toISOString())) ?? sugeridoHora
+    : sugeridoHora
+  const [manual, setManual] = useState<{ turno: string; sugerido: string } | null>(null)
+  const turno = manual && manual.sugerido === sugerido && nombres.includes(manual.turno) ? manual.turno : sugerido
+  const setTurno = (t: string) => setManual(t === sugerido ? null : { turno: t, sugerido })
+  const [confirmarOtro, setConfirmarOtro] = useState(false)
+  const [ultima, setUltima] = useState<Caja | null | undefined>(undefined)
   const [inicial, setInicial] = useState('')
   const [verHistorial, setVerHistorial] = useState(false)
   const [confirmarReabrir, setConfirmarReabrir] = useState(false)
@@ -35,16 +52,12 @@ export function CajaCerrada() {
       const u = l[0] ?? null
       setUltima(u)
       setRecientes(l)
-      // Si el turno sugerido ya no se puede abrir, se pasa al siguiente que sí
-      if (!esAdmin) setTurno(t => turnoQueBloquea(t, l, turnos) ? nombres.find(x => !turnoQueBloquea(x, l, turnos)) ?? t : t)
       // Arranca con lo que quedó contado al cerrar la anterior
       if (u?.dineroCierre != null) setInicial(String(u.dineroCierre))
     }).catch(() => setUltima(null))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sucursalId])
 
-  // Si cambian los turnos del local y el elegido ya no existe, se sugiere de nuevo
-  useEffect(() => { if (!nombres.includes(turno)) setTurno(turnoSugerido(turnos)) }, [nombres.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   const bloquea = turnoQueBloquea(turno, recientes, turnos)
   const bloqueado = !!bloquea && !esAdmin
 
@@ -79,7 +92,14 @@ export function CajaCerrada() {
         {ultima?.dineroCierre != null && (
           <p className="-mt-2 text-sm text-gris">La caja anterior cerró con {money(ultima.dineroCierre)} contados.</p>
         )}
-        <Btn tono="albahaca" grande className="w-full" disabled={bloqueado} onClick={() => abrirCaja(turno, numero(inicial))}>Abrir caja {turno.toLowerCase()}</Btn>
+        <Btn tono="albahaca" grande className="w-full" disabled={bloqueado}
+          onClick={() => turno !== sugerido ? setConfirmarOtro(true) : abrirCaja(turno, numero(inicial))}>Abrir caja {turno.toLowerCase()}</Btn>
+        {confirmarOtro && (
+          <Confirmar texto={`¿Abrir la caja ${turno.toLowerCase()}?`}
+            detalle={`Son las ${String(reloj.getHours()).padStart(2, '0')}:${String(reloj.getMinutes()).padStart(2, '0')}: por la hora corresponde la caja ${sugerido.toLowerCase()}.`}
+            accion={`Sí, abrir ${turno.toLowerCase()}`} onNo={() => setConfirmarOtro(false)}
+            onSi={() => { setConfirmarOtro(false); abrirCaja(turno, numero(inicial)) }} />
+        )}
       </section>
 
       {ultima && ultima.estado === 'cerrada' && (

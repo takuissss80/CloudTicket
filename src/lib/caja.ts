@@ -58,12 +58,30 @@ export function normalizarTurnos(t: unknown): TurnoCaja[] {
   return l.length ? [...l].sort((a, b) => a.desde.localeCompare(b.desde)) : TURNOS_DEFECTO
 }
 
-/** El turno que corresponde a esta hora: el último que ya empezó (antes del primero, sigue el último de la noche) */
-export const turnoSugerido = (turnos: TurnoCaja[] = TURNOS_DEFECTO, ahora = new Date()) => {
+/**
+ * El turno que corresponde a esta hora: el último que ya empezó.
+ * - Antes del primer turno: hasta las 4 sigue siendo el último (la noche); desde las 4, el primero (la mañana).
+ * - `usados`: turnos que el local abre de verdad. Si un turno nunca se usa (ej.: tiene "Tarde" pero
+ *   no lo abre), su horario pasa al siguiente: desde la hora de la tarde ya se sugiere la noche.
+ */
+export const turnoSugerido = (turnos: TurnoCaja[] = TURNOS_DEFECTO, ahora = new Date(), usados?: string[]) => {
   const hm = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`
-  const l = normalizarTurnos(turnos)
-  return [...l].reverse().find(t => t.desde <= hm)?.nombre ?? l[l.length - 1].nombre
+  const todos = normalizarTurnos(turnos)
+  const enUso = usados?.length ? todos.filter(t => usados.includes(t.nombre)) : []
+  // Si se saltea un turno, el siguiente en uso arranca a su hora
+  const l = enUso.length ? enUso.map(t => {
+    const i = todos.indexOf(t)
+    let desde = t.desde
+    for (let j = i - 1; j >= 0 && !enUso.includes(todos[j]); j--) desde = todos[j].desde
+    return { ...t, desde: t === enUso[0] ? t.desde : desde }
+  }) : todos
+  const ya = [...l].reverse().find(t => t.desde <= hm)
+  if (ya) return ya.nombre
+  return hm >= '04:00' ? l[0].nombre : l[l.length - 1].nombre
 }
+
+/** Turnos que el local usó en sus últimas cajas (para no sugerir uno que nunca abre) */
+export const turnosUsados = (cajas: { turno: string }[]) => cajas.length >= 4 ? [...new Set(cajas.map(c => c.turno))] : undefined
 
 /** Día local (yyyy-mm-dd) de una fecha ISO */
 const diaLocal = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
