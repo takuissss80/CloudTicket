@@ -11,7 +11,7 @@ import {
 
 interface Datos {
   comandas: Comanda[]
-  movimientos: MovimientoCaja[]
+  movimientos: (MovimientoCaja & { local: string })[]
   cajasDia: (Caja & { local: string })[]
   /** Caja abierta ahora de cada local, con su efectivo calculado */
   abiertas: { local: string; caja: Caja; efectivo: number }[]
@@ -21,6 +21,8 @@ interface Datos {
   marcas: string[]
 }
 
+const NOMBRE_MOV: Record<MovimientoCaja['tipo'], string> = { gasto: 'Gasto', egreso: 'Retiro', ingreso: 'Ingreso', sueldo: 'Sueldo' }
+
 const fmtCant = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','))
 
 export function Inicio() {
@@ -28,7 +30,8 @@ export function Inicio() {
   const { lista, error: errLocales } = useSucursales()
   const local = useLocalElegido(lista, true)
   const [dia, setDia] = useState(() => isoDia(new Date()))
-  const [turno, setTurno] = useState('todos')
+  // 'ultima': la caja abierta de cada local o, si está cerrada, la última que se trabajó
+  const [turno, setTurno] = useState('ultima')
   const [datos, setDatos] = useState<Datos | null>(null)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
@@ -42,8 +45,11 @@ export function Inicio() {
       const nombre = (id: string) => lista.find((s: Sucursal) => s.id === id)?.nombre ?? ''
       const porLocal = await Promise.all(ids.map(async id => {
         const [cajas, menu] = await Promise.all([repo.listCajas(id, 40), repo.getMenu(id)])
-        const delDia = cajas.filter(c => isoDia(new Date(c.abiertaAt)) === dia && (turno === 'todos' || c.turno === turno))
         const abierta = cajas.find(c => c.estado === 'abierta')
+        const ultima = abierta ?? cajas[0]
+        const delDia = turno === 'ultima'
+          ? (ultima ? [ultima] : [])
+          : cajas.filter(c => isoDia(new Date(c.abiertaAt)) === dia && (turno === 'todos' || c.turno === turno))
         const aCargar = [...new Set([...delDia, ...(abierta ? [abierta] : [])])]
         const detalle = await Promise.all(aCargar.map(async c => {
           const [comandas, movimientos] = await Promise.all([repo.listComandas(c.id), repo.listMovimientos(c.id)])
@@ -54,7 +60,7 @@ export function Inicio() {
         const ab = abierta && detalle.find(d => d.caja.id === abierta.id)
         return {
           comandas: sel.flatMap(d => d.comandas),
-          movimientos: sel.flatMap(d => d.movimientos),
+          movimientos: sel.flatMap(d => d.movimientos.map(m => ({ ...m, local: nombre(id) }))),
           cajasDia: delDia.map(c => ({ ...c, local: nombre(id) })),
           abiertas: ab ? [{ local: nombre(id), caja: ab.caja, efectivo: calcularTotales(ab.caja, ab.comandas, ab.movimientos).efectivoTeorico }] : [],
           menu,
@@ -73,7 +79,7 @@ export function Inicio() {
     } catch (e) {
       setError((e as Error).message)
     } finally { setCargando(false) }
-  }, [repo, lista, idsKey, dia, turno])
+  }, [repo, lista, idsKey, turno === 'ultima' ? '' : dia, turno]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void cargar() }, [cargar])
 
@@ -86,6 +92,10 @@ export function Inicio() {
   // Si los locales tienen más de una marca, la venta va siempre discriminada
   const marcas = useMemo(() => (datos && datos.marcas.length > 1 ? ventasPorGrupo(datos.comandas, datos.categorias, datos.productos, datos.marcas) : []), [datos])
   const hoy = isoDia(new Date())
+  // En "Última caja" el día que se ve es el de esa caja
+  const diaVisible = turno === 'ultima' && datos?.cajasDia.length
+    ? isoDia(new Date([...datos.cajasDia].sort((a, b) => b.abiertaAt.localeCompare(a.abiertaAt))[0].abiertaAt))
+    : dia
 
   if (errLocales) return <Aviso>{errLocales}</Aviso>
   if (!lista) return <Cargando />
@@ -97,11 +107,13 @@ export function Inicio() {
       <div className="flex gap-2">
         <label className="relative min-w-0 flex-[1.2]">
           <span className="sr-only">Día</span>
-          <input type="date" value={dia} max={hoy} onChange={e => e.target.value && setDia(e.target.value)} className={`${selectCls} num`} />
+          <input type="date" value={diaVisible} max={hoy} className={`${selectCls} num`}
+            onChange={e => { if (!e.target.value) return; setDia(e.target.value); if (turno === 'ultima') setTurno('todos') }} />
         </label>
         <label className="min-w-0 flex-1">
           <span className="sr-only">Turno</span>
           <select value={turno} onChange={e => setTurno(e.target.value)} className={selectCls}>
+            <option value="ultima">Última caja</option>
             <option value="todos">Todo el día</option>
             {turnosLocales.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
@@ -112,6 +124,11 @@ export function Inicio() {
       {error && <Aviso>{error}</Aviso>}
       {!r ? <Cargando /> : (
         <>
+          {turno === 'ultima' && datos!.cajasDia.length > 0 && (
+            <p className="px-1 text-center text-[14px] text-gris">
+              {datos!.cajasDia.map(c => `${datos!.cajasDia.length > 1 ? `${c.local}: ` : ''}caja ${c.turno.toLowerCase()} del ${fecha(c.abiertaAt)}${c.estado === 'abierta' ? ' (abierta)' : ' (cerrada)'}`).join(' · ')}
+            </p>
+          )}
           <Tarjeta titulo="Facturación">
             <div className="text-center">
               <div className="num font-cond text-[40px] font-bold leading-none text-albahaca">{money(r.total)}</div>
@@ -126,11 +143,29 @@ export function Inicio() {
               <Cifra valor={money(r.mov.sueldo.total)} label={`Sueldos (${r.mov.sueldo.n})`} />
             </div>
             {datos!.cajasDia.length === 0 && (
-              <p className="mt-3 text-center text-[13px] text-gris">No hubo caja {turno === 'todos' ? '' : `de turno ${turno.toLowerCase()} `}ese día.</p>
+              <p className="mt-3 text-center text-[13px] text-gris">{turno === 'ultima' ? 'Todavía no hay cajas.' : `No hubo caja ${turno === 'todos' ? '' : `de turno ${turno.toLowerCase()} `}ese día.`}</p>
             )}
           </Tarjeta>
 
           <VentaPorMarca grupos={marcas} />
+
+          <Tarjeta titulo="Gastos y movimientos">
+            {datos!.movimientos.length === 0 ? <p className="py-3 text-center text-[14px] text-gris">No se cargaron gastos ni retiros</p> : (
+              <ul className="divide-y divide-linea">
+                {[...datos!.movimientos].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(m => (
+                  <li key={m.id} className="flex items-start gap-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-semibold leading-snug text-tinta">{m.concepto || m.tipoGastoNombre || NOMBRE_MOV[m.tipo]}</div>
+                      <div className="text-[13px] text-gris">
+                        {NOMBRE_MOV[m.tipo]}{m.tipoGastoNombre && m.concepto ? ` · ${m.tipoGastoNombre}` : ''} · {hora(m.createdAt)}hs{m.creadoPor ? ` · ${m.creadoPor}` : ''}{local.ids.length > 1 ? ` · ${m.local}` : ''}
+                      </div>
+                    </div>
+                    <div className={`num shrink-0 font-cond text-[20px] font-bold ${m.tipo === 'ingreso' ? 'text-albahaca' : 'text-tinta'}`}>{m.tipo === 'ingreso' ? '+' : '−'}{money(m.monto)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Tarjeta>
 
           <Tarjeta titulo="Orígenes de pedidos">
             <div className="grid grid-cols-3 gap-2">
