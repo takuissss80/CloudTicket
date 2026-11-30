@@ -33,7 +33,7 @@ export function TomarPedido() {
 
   // Delivery nuevo: arranca pidiendo el cliente
   useEffect(() => {
-    if (p.tipo === 'delivery' && !p.editandoId && !p.clienteNombre) setVerCliente(true)
+    if (p.tipo === 'delivery' && !p.editandoId && !p.clienteNombre && !p.direccion) setVerCliente(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.tipo])
 
@@ -129,9 +129,9 @@ export function TomarPedido() {
             </div>
           ) : (
             <button onClick={() => setVerCliente(true)} className="flex max-w-md items-center gap-3 rounded-lg bg-white/15 px-3 py-1.5 text-left hover:bg-white/25">
-              {p.clienteNombre ? (
+              {p.clienteNombre || p.direccion ? (
                 <span className="min-w-0 leading-tight">
-                  <span className="block truncate font-semibold">{p.clienteNombre} {p.clienteTel && <span className="font-normal opacity-80">{p.clienteTel}</span>}</span>
+                  <span className="block truncate font-semibold">{p.clienteNombre || 'Sin nombre'} {p.clienteTel && <span className="font-normal opacity-80">{p.clienteTel}</span>}</span>
                   <span className="block truncate text-sm opacity-85">{p.direccion}{zona ? `, ${zona.nombre}` : ''}</span>
                 </span>
               ) : <span className="font-semibold">Cargar cliente</span>}

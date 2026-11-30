@@ -52,7 +52,8 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
     // si edita nombre/tel/dirección de un cliente elegido, sigue siendo ese cliente (se actualiza al guardar)
     setD(x => ({ ...x, [k]: v }))
 
-  const listo = d.nombre.trim() && d.direccion.trim()
+  // Para el envío alcanza con la dirección: el nombre es opcional
+  const listo = !!d.direccion.trim()
 
   const aceptar = () => {
     p.set({
@@ -84,7 +85,7 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
         <Campo label="Teléfono">
           <input autoFocus inputMode="tel" value={d.telefono} onChange={e => cambio('telefono', e.target.value)} className={inputCls} placeholder="Buscá por teléfono" />
         </Campo>
-        <Campo label="Nombre">
+        <Campo label="Nombre (opcional)">
           <input value={d.nombre} onChange={e => cambio('nombre', e.target.value)} className={inputCls} />
         </Campo>
 
@@ -96,7 +97,7 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
                 <li key={c.id || `h${i}`}>
                   <button type="button" onClick={() => elegir(c)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-pizarra-claro">
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{c.nombre}</div>
+                      <div className="font-semibold">{c.nombre || <span className="font-normal text-gris">Sin nombre</span>}</div>
                       <div className="truncate text-sm text-gris">{c.direccion}{c.entreCalles ? `, entre ${c.entreCalles}` : ''}</div>
                     </div>
                     <span className="text-right text-sm tabular-nums text-gris">

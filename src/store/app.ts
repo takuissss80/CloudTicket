@@ -261,9 +261,9 @@ export const useApp = create<AppState>((set, get) => {
         items: p.items,
       }
       try {
-        if (p.tipo === 'delivery' && data.clienteNombre && (data.clienteTel || data.direccion)) {
+        if (p.tipo === 'delivery' && (data.clienteNombre || data.clienteTel) && data.direccion) {
           const cli = await repo.guardarCliente({
-            id: p.clienteId, sucursalId: get().sucursalId ?? undefined, nombre: data.clienteNombre, telefono: data.clienteTel,
+            id: p.clienteId, sucursalId: get().sucursalId ?? undefined, nombre: data.clienteNombre ?? '', telefono: data.clienteTel,
             direccion: data.direccion, entreCalles: data.entreCalles, zonaId: data.zonaId,
           })
           data.clienteId = cli.id
