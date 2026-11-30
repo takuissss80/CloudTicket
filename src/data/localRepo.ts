@@ -1187,11 +1187,14 @@ export const localRepo: Repo = {
     ses()
     const norm = (s?: string) => (s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     const dig = (s?: string) => (s ?? '').replace(/\D/g, '')
-    return pausa(clon(db().clientes.filter(c =>
+    const d = db()
+    const pidio = (c: Cliente) => d.comandas.filter(k => k.clienteId === c.id && k.sucursalId === q.sucursalId).map(k => k.createdAt).sort().pop()
+    return pausa(clon(d.clientes.filter(c =>
+      (!q.sucursalId || c.sucursalId === q.sucursalId || !!pidio(c)) &&
       (!q.nombre || norm(c.nombre).includes(norm(q.nombre))) &&
       (!q.telefono || dig(c.telefono).includes(dig(q.telefono))) &&
       (!q.direccion || norm(c.direccion).includes(norm(q.direccion))),
-    ).slice(0, 20)))
+    ).map(c => ({ ...c, ultimoPedido: q.sucursalId ? pidio(c) : undefined })).slice(0, 20)))
   },
 
   async guardarCliente(c) {
@@ -1199,7 +1202,7 @@ export const localRepo: Repo = {
     const d = db()
     if (c.id) {
       const x = d.clientes.find(y => y.id === c.id)
-      if (x) { Object.assign(x, c); guardar(); return clon(x) }
+      if (x) { Object.assign(x, { ...c, sucursalId: x.sucursalId ?? c.sucursalId }); guardar(); return clon(x) }
     }
     const nuevo: Cliente = { ...c, id: uid() }
     d.clientes.push(nuevo)

@@ -36,6 +36,8 @@ export interface NuevoPrintJob {
 }
 
 export interface BusquedaCliente {
+  /** Local donde se busca: solo sus clientes */
+  sucursalId?: string
   nombre?: string
   telefono?: string
   direccion?: string

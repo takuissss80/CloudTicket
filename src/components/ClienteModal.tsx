@@ -11,6 +11,7 @@ import { Btn, Campo, Modal, inputCls } from './ui'
  */
 export function ClienteModal({ onClose }: { onClose: () => void }) {
   const zonas = useApp(s => s.catalogo.zonas)
+  const sucursalId = useApp(s => s.sucursalId)
   const p = usePedido()
   const [d, setD] = useState({
     clienteId: p.clienteId,
@@ -29,6 +30,7 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
     if (!hayBusqueda) { setResultados([]); return }
     const t = setTimeout(() => {
       repo.buscarClientes({
+        sucursalId: sucursalId ?? undefined,
         telefono: busqueda.telefono.replace(/\D/g, '').length >= 3 ? busqueda.telefono : undefined,
         nombre: busqueda.nombre.trim().length >= 2 ? busqueda.nombre.trim() : undefined,
         direccion: busqueda.direccion.trim().length >= 3 ? busqueda.direccion.trim() : undefined,
@@ -40,8 +42,8 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
 
   const elegir = (c: Cliente) => {
     setD({
-      clienteId: c.id, nombre: c.nombre, telefono: c.telefono ?? '', direccion: c.direccion ?? '',
-      entreCalles: c.entreCalles ?? '', zonaId: c.zonaId ?? '',
+      clienteId: c.id || undefined, nombre: c.nombre, telefono: c.telefono ?? '', direccion: c.direccion ?? '',
+      entreCalles: c.entreCalles ?? '', zonaId: c.zonaId && zonas.some(z => z.id === c.zonaId) ? c.zonaId : '',
     })
     setResultados([])
   }
@@ -90,14 +92,17 @@ export function ClienteModal({ onClose }: { onClose: () => void }) {
           <div className="sm:col-span-2">
             <div className="mb-1 text-sm font-medium text-gris">Clientes anteriores</div>
             <ul className="divide-y divide-linea overflow-hidden rounded-lg border border-linea bg-superficie">
-              {resultados.map(c => (
-                <li key={c.id}>
+              {resultados.map((c, i) => (
+                <li key={c.id || `h${i}`}>
                   <button type="button" onClick={() => elegir(c)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-pizarra-claro">
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold">{c.nombre}</div>
                       <div className="truncate text-sm text-gris">{c.direccion}{c.entreCalles ? `, entre ${c.entreCalles}` : ''}</div>
                     </div>
-                    <span className="text-sm tabular-nums text-gris">{c.telefono}</span>
+                    <span className="text-right text-sm tabular-nums text-gris">
+                      {c.telefono}
+                      {c.ultimoPedido && <span className="block text-xs">pidió el {new Date(c.ultimoPedido).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>}
+                    </span>
                   </button>
                 </li>
               ))}

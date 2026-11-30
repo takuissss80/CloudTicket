@@ -65,8 +65,10 @@ const mapRepartidor = (r: Row): Repartidor => ({
 })
 const mapCliente = (c: Row): Cliente => ({
   id: c.id, nombre: c.nombre, telefono: opt(c.telefono), direccion: opt(c.direccion),
-  entreCalles: opt(c.entre_calles), zonaId: opt(c.zona_id),
+  entreCalles: opt(c.entre_calles), zonaId: opt(c.zona_id), sucursalId: opt(c.sucursal_id), ultimoPedido: opt(c.ultimo_pedido),
 })
+/** La base todavía no tiene la migración 0037 (función o columna inexistente) */
+const sinClientesPorLocal = (e: { code?: string } | null) => !!e && ['PGRST202', '42883', 'PGRST204', '42703'].includes(e.code ?? '')
 
 export function mapProducto(p: Row): Producto {
   return {
@@ -787,6 +789,13 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
     },
 
     async buscarClientes(q: BusquedaCliente) {
+      if (q.sucursalId) {
+        const r = await sb.rpc('buscar_clientes', {
+          p_sucursal: q.sucursalId, p_telefono: q.telefono ?? null, p_nombre: q.nombre ?? null, p_direccion: q.direccion ?? null,
+        })
+        if (!r.error) return (r.data as Row[]).map(c => mapCliente({ ...c, id: c.id ?? '' }))
+        if (!sinClientesPorLocal(r.error)) ok(r)
+      }
       let query = sb.from('clientes').select('*').limit(20)
       if (q.nombre) query = query.ilike('nombre', `%${q.nombre}%`)
       if (q.telefono) query = query.ilike('telefono', `%${q.telefono.replace(/\D/g, '')}%`)
@@ -799,10 +808,11 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
         cuenta_id: p!.cuenta_id, nombre: c.nombre, telefono: c.telefono ?? null, direccion: c.direccion ?? null,
         entre_calles: c.entreCalles ?? null, zona_id: c.zonaId ?? null,
       }
-      const r = c.id
-        ? ok(await sb.from('clientes').update(row).eq('id', c.id).select().single())
-        : ok(await sb.from('clientes').insert(row).select().single())
-      return mapCliente(r as Row)
+      if (c.id) return mapCliente(ok(await sb.from('clientes').update(row).eq('id', c.id).select().single()) as Row)
+      // Cliente nuevo: queda en el local donde se cargó
+      const conLocal = await sb.from('clientes').insert({ ...row, sucursal_id: c.sucursalId ?? null }).select().single()
+      if (!sinClientesPorLocal(conLocal.error)) return mapCliente(ok(conLocal) as Row)
+      return mapCliente(ok(await sb.from('clientes').insert(row).select().single()) as Row)
     },
 
     async encolarImpresion(jobs: NuevoPrintJob[]) {

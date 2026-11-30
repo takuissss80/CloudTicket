@@ -217,12 +217,17 @@ export interface Zona {
 }
 
 export interface Cliente {
+  /** Vacío: alguien que ya pidió en el local pero no tiene ficha de cliente (se crea al guardar el pedido) */
   id: string
   nombre: string
   telefono?: string
   direccion?: string
   entreCalles?: string
   zonaId?: string
+  /** Local donde se cargó */
+  sucursalId?: string
+  /** Último pedido en el local donde se buscó */
+  ultimoPedido?: string
 }
 
 /** Totales de una caja (en vivo o la foto guardada al cerrar) */
