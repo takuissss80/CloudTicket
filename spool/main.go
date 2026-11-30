@@ -13,8 +13,12 @@ import (
 )
 
 var (
-	version            = "1.7.5"
-	servidorPorDefecto = "https://cloudticket.com.ar"
+	version            = "1.7.6"
+	servidorPorDefecto = "https://www.cloudticket.com.ar"
+	// Datos públicos de conexión (los mismos que publica la web en /spool-config.json).
+	// Se usan si no se puede bajar la configuración: en algunas redes la web no responde al programa.
+	supabaseIncluida = "https://pamtiheprrgqmbwqzydt.supabase.co"
+	anonKeyIncluida  = "sb_publishable_PKR_VRFL4dEX5Nv90akhxA_dsKL4DD4"
 )
 
 func main() {

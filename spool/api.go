@@ -41,6 +41,11 @@ func asegurarServidor() error {
 		return nil
 	}
 	url, key, err := bajarConfigServidor(c.Servidor)
+	if err != nil && strings.TrimRight(strings.Replace(c.Servidor, "://www.", "://", 1), "/") == strings.Replace(servidorPorDefecto, "://www.", "://", 1) {
+		// La web de siempre no respondió (con o sin www): se usan los datos que trae el programa
+		registrarDetalle("No se pudo bajar la configuración (%v). Se usa la incluida en el programa.", err)
+		url, key, err = supabaseIncluida, anonKeyIncluida, nil
+	}
 	if err != nil {
 		return err
 	}
