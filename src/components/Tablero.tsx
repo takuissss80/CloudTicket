@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Categoria, Comanda, TipoComanda } from '../types'
+import { FORMAS_PAGO } from '../types'
 import { useApp, useCocinaActiva } from '../store/app'
 import { usePedido } from '../store/pedido'
 import { hora, minutosDesde, money, nombreConVariante, normalizar } from '../lib/format'
@@ -128,6 +129,7 @@ function TarjetaComanda({ c, marcas, onAbrir, onAccion, onQuitarMoto, ahora }: {
           <span className="ml-auto text-sm text-gris">{unidades} u.</span>
           <span className="font-cond text-xl font-bold tabular-nums">{money(c.total)}</span>
           {!c.cobrada && c.estado !== 'anulada' && <span className="rounded bg-tomate px-1.5 py-0.5 text-xs font-bold text-white">A cobrar</span>}
+          <IconosPago pagos={c.pagos} />
         </div>
       </button>
       {c.estado === 'en_preparacion' && (
@@ -233,5 +235,28 @@ export function Tablero() {
       {accionSel && accion?.tipo === 'asignar' && <AsignarRepartidorModal comanda={accionSel} onClose={() => setAccion(null)} />}
       {accionSel && accion?.tipo === 'entregar' && <EntregarModal comanda={accionSel} onClose={() => setAccion(null)} />}
     </div>
+  )
+}
+
+/** Cómo paga el cliente: tarjeta (Mercado Pago, tarjeta, transferencia u online) o billete (efectivo) */
+function IconosPago({ pagos }: { pagos: Comanda['pagos'] }) {
+  const formas = pagos.filter(p => p.monto > 0).map(p => p.forma)
+  const efectivo = formas.includes('efectivo')
+  const tarjeta = formas.some(f => f !== 'efectivo')
+  if (!efectivo && !tarjeta) return null
+  const nombres = [...new Set(formas)].map(f => FORMAS_PAGO.find(x => x.key === f)?.label ?? f).join(' + ')
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-tinta" title={nombres} aria-label={`Pago: ${nombres}`}>
+      {tarjeta && (
+        <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 9.5h19" /><path d="M6 15h4" />
+        </svg>
+      )}
+      {efectivo && (
+        <svg viewBox="0 0 24 24" className="size-6 text-albahaca" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="2" y="6" width="20" height="12" rx="1.5" /><circle cx="12" cy="12" r="2.6" /><path d="M5.5 9.5v5M18.5 9.5v5" />
+        </svg>
+      )}
+    </span>
   )
 }
