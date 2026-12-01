@@ -273,7 +273,9 @@ function armarImportacion(t, items) {
     descuento,
     adicional,
     total,
-    cobrada: online,
+    // PedidosYa: siempre entra como cobrado (si el cliente paga en efectivo, igual se marca cobrado).
+    // Mercado Pago: cobrado solo si vino abonado.
+    cobrada: t.origen === "pedidosya" || online,
     items: lineas,
     pagos: [{ forma: online ? t.origen === "mercadopago" ? "mercado_pago" : "pedidosya" : "efectivo", monto: total }]
   };
