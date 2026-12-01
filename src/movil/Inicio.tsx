@@ -242,9 +242,10 @@ function resumir(d: Datos) {
 
   const grupo = (f: (c: Comanda) => boolean) => { const l = validas.filter(f); return { valor: l.length, monto: l.reduce((s, c) => s + c.total, 0) } }
   const origenes = [
-    { key: 'mostrador', label: 'Mostrador', corto: 'Mostrador', color: 'var(--g-mostrador)', ...grupo(c => c.tipo === 'mostrador' && c.canal !== 'pedidosya') },
-    { key: 'delivery', label: 'Delivery propio', corto: 'Delivery', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && c.canal !== 'pedidosya') },
+    { key: 'mostrador', label: 'Mostrador', corto: 'Mostrador', color: 'var(--g-mostrador)', ...grupo(c => c.tipo === 'mostrador' && (c.canal ?? 'propio') === 'propio') },
+    { key: 'delivery', label: 'Delivery propio', corto: 'Delivery', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio') },
     { key: 'pedidosya', label: 'PedidosYa', corto: 'PedidosYa', color: 'var(--g-pedidosya)', ...grupo(c => c.canal === 'pedidosya') },
+    { key: 'mercadopago', label: 'Pedidos MercadoPago', corto: 'MercadoPago', color: 'var(--g-mercadopago)', ...grupo(c => c.canal === 'mercadopago') },
   ]
 
   const estados = [

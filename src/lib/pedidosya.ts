@@ -339,6 +339,7 @@ export function armarImportacion(t: TicketLeido, items: ItemAsociado[]): Importa
     clienteNombre: t.cliente, clienteTel: t.telefono, direccion: t.direccion,
     observaciones: [(t.origen === 'mercadopago' ? 'Mercado Pago' : 'PedidosYa') + (t.numero ? ` #${t.numero}` : ''), t.notas].filter(Boolean).join(' · '),
     numeroExterno: t.numero,
+    canal: t.origen,
     subtotal, costoEnvio: envio, descuento, adicional, total,
     // PedidosYa: siempre entra como cobrado (si el cliente paga en efectivo, igual se marca cobrado).
     // Mercado Pago: cobrado solo si vino abonado.

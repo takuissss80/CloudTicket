@@ -250,9 +250,10 @@ export function ticketCierre(d: DatosCierre, ancho: number): LineaTicket[] {
   if (t.cantAnuladas) dos('Anuladas', String(t.cantAnuladas))
   const grupo = (f: (c: Comanda) => boolean) => { const l = validas.filter(f); return [l.length, l.reduce((s, c) => s + c.total, 0)] as const }
   for (const [label, f] of [
-    ['Mostrador', (c: Comanda) => c.tipo === 'mostrador' && c.canal !== 'pedidosya'],
-    ['Delivery', (c: Comanda) => c.tipo === 'delivery' && c.canal !== 'pedidosya'],
+    ['Mostrador', (c: Comanda) => c.tipo === 'mostrador' && (c.canal ?? 'propio') === 'propio'],
+    ['Delivery', (c: Comanda) => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio'],
     ['PedidosYa', (c: Comanda) => c.canal === 'pedidosya'],
+    ['Pedidos MercadoPago', (c: Comanda) => c.canal === 'mercadopago'],
   ] as const) {
     const [n, m] = grupo(f)
     if (n) dos(`  ${label} (${n})`, money(m))

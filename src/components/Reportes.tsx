@@ -222,7 +222,7 @@ function RepVentas({ d, periodo, archivo }: { d: Datos; periodo: Periodo; archiv
         <Seccion titulo="Por canal">
           <Tabla cabecera={['Canal', ['Comandas', 'right'], ['Ventas', 'right'], '']} ancho="min-w-[420px]">
             {r.porCanal.map(x => (
-              <tr key={x.canal}><td className={td}>{x.canal === 'pedidosya' ? 'PedidosYa' : 'Propio (mostrador y delivery)'}</td><td className={tdr}>{x.cantidad}</td>
+              <tr key={x.canal}><td className={td}>{x.canal === 'pedidosya' ? 'PedidosYa' : x.canal === 'mercadopago' ? 'Pedidos MercadoPago' : 'Propio (mostrador y delivery)'}</td><td className={tdr}>{x.cantidad}</td>
                 <td className={tdr}>{money(x.total)}</td><td className="w-1/3 px-3"><Barra valor={x.total} max={Math.max(...r.porCanal.map(y => y.total))} tono={x.canal === 'pedidosya' ? 'bg-tomate' : 'bg-pizarra'} /></td></tr>
             ))}
           </Tabla>

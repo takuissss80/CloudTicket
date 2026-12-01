@@ -268,6 +268,7 @@ function armarImportacion(t, items) {
     direccion: t.direccion,
     observaciones: [(t.origen === "mercadopago" ? "Mercado Pago" : "PedidosYa") + (t.numero ? ` #${t.numero}` : ""), t.notas].filter(Boolean).join(" \xB7 "),
     numeroExterno: t.numero,
+    canal: t.origen,
     subtotal,
     costoEnvio: envio,
     descuento,
@@ -559,6 +560,7 @@ var datosImportacion = (d) => ({
   adicional: d.adicional,
   total: d.total,
   cobrada: d.cobrada,
+  canal: d.canal ?? "pedidosya",
   items: d.items.map((i) => ({ producto_id: i.productoId ?? null, descripcion: i.descripcion, variante: i.variante ?? null, cantidad: i.cantidad, precio_unit: i.precioUnit, nota: i.nota ?? null })),
   pagos: d.pagos.map((p) => ({ forma: p.forma, monto: p.monto }))
 });

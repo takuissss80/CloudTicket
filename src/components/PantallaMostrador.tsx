@@ -37,7 +37,7 @@ export function PantallaMostrador({ onClose, publica }: { onClose?: () => void; 
     return () => clearTimeout(t)
   }, [controles])
 
-  const mostrador = comandas.filter(c => c.tipo === 'mostrador' && c.canal !== 'pedidosya')
+  const mostrador = comandas.filter(c => c.tipo === 'mostrador' && c.canal === 'propio')
   const enProceso = mostrador
     .filter(c => c.estado === 'pendiente' || c.estado === 'en_preparacion')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

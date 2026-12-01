@@ -416,7 +416,7 @@ export const localRepo: Repo = {
     const caja = d.cajas.find(c => c.sucursalId === p.sucursalId && c.estado === 'abierta') ?? null
     const deCaja = caja ? d.comandas.filter(c => c.cajaId === caja.id) : []
     const comandas = p.tipo === 'clientes'
-      ? deCaja.filter(c => c.tipo === 'mostrador' && c.canal !== 'pedidosya' && ['pendiente', 'en_preparacion', 'listo'].includes(c.estado))
+      ? deCaja.filter(c => c.tipo === 'mostrador' && (c.canal ?? 'propio') === 'propio' && ['pendiente', 'en_preparacion', 'listo'].includes(c.estado))
         .map(c => ({ ...c, clienteNombre: c.clienteNombre?.trim().split(/\s+/)[0], clienteTel: undefined, direccion: undefined, items: [], pagos: [], total: 0 }))
       : deCaja.filter(c => c.estado === 'en_preparacion' || (c.listoAt && c.estado !== 'anulada' && Date.now() - new Date(c.listoAt).getTime() < 40 * 60_000))
     return pausa(clon({

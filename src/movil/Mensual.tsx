@@ -84,9 +84,10 @@ export function Mensual() {
       v, g, gastos, sueldos, retiros, ingresos,
       resultado: v.total - gastos - sueldos,
       origenes: [
-        { key: 'mostrador', label: 'Mostrador', color: 'var(--g-mostrador)', ...grupo(c => c.tipo === 'mostrador' && c.canal !== 'pedidosya') },
-        { key: 'delivery', label: 'Delivery propio', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && c.canal !== 'pedidosya') },
+        { key: 'mostrador', label: 'Mostrador', color: 'var(--g-mostrador)', ...grupo(c => c.tipo === 'mostrador' && (c.canal ?? 'propio') === 'propio') },
+        { key: 'delivery', label: 'Delivery propio', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio') },
         { key: 'pedidosya', label: 'PedidosYa', color: 'var(--g-pedidosya)', ...grupo(c => c.canal === 'pedidosya') },
+        { key: 'mercadopago', label: 'Pedidos MercadoPago', color: 'var(--g-mercadopago)', ...grupo(c => c.canal === 'mercadopago') },
       ],
       diferencias: cerradas.reduce((s, c) => s + (c.diferencia ?? 0), 0),
       porLocal: lista && local.valor === 'todos' ? lista.map(s => {

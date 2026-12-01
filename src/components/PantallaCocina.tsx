@@ -201,6 +201,7 @@ function TarjetaCocina({ c, orden, ahora, amarillo, rojo, marcando, onListo }: {
               {c.tipo === 'delivery' ? 'Delivery' : 'Mostrador'}
             </span>
             {c.canal === 'pedidosya' && <span className="rounded bg-tinta px-2 py-0.5 font-cond text-lg font-extrabold uppercase leading-tight text-papel">PedidosYa</span>}
+            {c.canal === 'mercadopago' && <span className="rounded bg-[#009ee3] px-2 py-0.5 font-cond text-lg font-extrabold uppercase leading-tight text-white">MercadoPago</span>}
           </div>
           <div className="mt-1 break-words text-xl font-bold leading-tight">{c.clienteNombre || 'Sin nombre'}</div>
           {c.horaEntrega && <div className="font-cond text-xl font-extrabold text-tomate">PARA LAS {c.horaEntrega}</div>}

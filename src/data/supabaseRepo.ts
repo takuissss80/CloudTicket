@@ -131,7 +131,7 @@ const SELECT_COMANDA = '*, comanda_items(*), pagos(*), repartidores(nombre)'
 export const datosImportacion = (d: ImportacionPedido) => ({
   tipo: d.tipo, cliente_nombre: d.clienteNombre ?? null, cliente_tel: d.clienteTel ?? null, direccion: d.direccion ?? null,
   observaciones: d.observaciones ?? null, numero_externo: d.numeroExterno ?? null, subtotal: d.subtotal, costo_envio: d.costoEnvio,
-  descuento: d.descuento, adicional: d.adicional, total: d.total, cobrada: d.cobrada,
+  descuento: d.descuento, adicional: d.adicional, total: d.total, cobrada: d.cobrada, canal: d.canal ?? 'pedidosya',
   items: d.items.map(i => ({ producto_id: i.productoId ?? null, descripcion: i.descripcion, variante: i.variante ?? null, cantidad: i.cantidad, precio_unit: i.precioUnit, nota: i.nota ?? null })),
   pagos: d.pagos.map(p => ({ forma: p.forma, monto: p.monto })),
 })

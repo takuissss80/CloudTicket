@@ -5,7 +5,8 @@ export type EstadoComanda = 'pendiente' | 'en_preparacion' | 'listo' | 'en_camin
 export type FormaPago = 'efectivo' | 'mercado_pago' | 'tarjeta' | 'transferencia' | 'pedidosya'
 
 /** Por dónde entró el pedido */
-export type CanalVenta = 'propio' | 'pedidosya'
+/** propio: cargado en el local. pedidosya / mercadopago: entró por el gestor de pedidos de esa app */
+export type CanalVenta = 'propio' | 'pedidosya' | 'mercadopago'
 
 /** admin: toda la cuenta. local: un local. general: encargado general (todos los locales, sin caja ni reportes) */
 export type Rol = 'admin' | 'local' | 'general'
@@ -532,6 +533,8 @@ export interface ImportacionPedido {
   adicional: number
   total: number
   cobrada: boolean
+  /** De qué gestor vino */
+  canal?: 'pedidosya' | 'mercadopago'
   items: { productoId?: string; descripcion: string; variante?: Variante; cantidad: number; precioUnit: number; nota?: string }[]
   pagos: Pago[]
 }

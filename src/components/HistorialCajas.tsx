@@ -218,6 +218,7 @@ function VerComanda({ c, onClose }: { c: Comanda; onClose: () => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-3 py-1 text-sm font-bold ${c.estado === 'anulada' ? 'bg-tomate text-white' : 'bg-harina ring-1 ring-linea'}`}>{etiquetaEstado(c)}</span>
             {c.canal === 'pedidosya' && <span className="rounded-full bg-tomate-claro px-3 py-1 text-sm font-bold">PedidosYa</span>}
+            {c.canal === 'mercadopago' && <span className="rounded-full bg-[#009ee3] px-3 py-1 text-sm font-bold text-white">MercadoPago</span>}
             {!c.cobrada && c.estado !== 'anulada' && <span className="rounded-full bg-muzza-claro px-3 py-1 text-sm font-bold">Sin cobrar</span>}
           </div>
           <div className="rounded-xl bg-harina px-4 py-2 ring-1 ring-linea">

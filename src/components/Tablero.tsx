@@ -8,14 +8,14 @@ import { marcasDeLocales } from '../lib/caja'
 import { colorCategoria } from '../lib/colores'
 import { ComandaDetalle } from './ComandaDetalle'
 import { AsignarRepartidorModal, EntregarModal } from './Entrega'
-import { MINUTOS_ALERTA_DELIVERY, TEXTO_ACCION, accionPendiente, etiquetaEstado, minutosDelivery } from '../lib/estados'
+import { MINUTOS_ALERTA_DELIVERY, NOMBRE_CANAL, TEXTO_ACCION, accionPendiente, esExterno, etiquetaEstado, minutosDelivery } from '../lib/estados'
 
 function colorEstado(c: Comanda) {
   if (c.estado === 'anulada') return 'bg-gris text-papel'
   if (c.estado === 'entregado') return 'bg-linea text-gris'
   if (c.estado === 'en_preparacion') return 'bg-pizarra-claro text-pizarra'
   if (c.estado === 'listo') return 'bg-albahaca text-sobre-albahaca'
-  if (c.tipo === 'delivery' && c.canal === 'pedidosya' && !c.repartidorId) return 'bg-muzza text-sobre-muzza'
+  if (c.tipo === 'delivery' && esExterno(c) && !c.repartidorId) return 'bg-muzza text-sobre-muzza'
   if (c.tipo === 'delivery') return c.repartidorId ? 'bg-pizarra text-white' : 'bg-tomate text-white'
   return 'bg-muzza text-sobre-muzza'
 }
@@ -86,7 +86,7 @@ function TarjetaComanda({ c, marcas, onAbrir, onAccion, onQuitarMoto, ahora }: {
           <span className={`font-cond text-5xl font-extrabold leading-[0.85] tabular-nums ${c.estado === 'anulada' ? 'line-through' : ''}`}>{c.numero}</span>
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex items-center gap-2">
-              {c.canal === 'pedidosya' && <span className="shrink-0 rounded bg-tomate px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">PedidosYa{c.externoId ? ` #${c.externoId}` : ''}</span>}
+              {esExterno(c) && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white ${c.canal === 'mercadopago' ? 'bg-[#009ee3]' : 'bg-tomate'}`}>{NOMBRE_CANAL[c.canal ?? 'propio']}{c.externoId ? ` #${c.externoId}` : ''}</span>}
               <span className="truncate font-semibold">{c.clienteNombre || (c.tipo === 'mostrador' ? 'Mostrador' : 'Sin nombre')}</span>
             </div>
             {c.tipo === 'delivery' && <div className="truncate text-sm text-gris">{c.direccion}</div>}

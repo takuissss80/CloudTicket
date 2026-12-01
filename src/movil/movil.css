@@ -4,6 +4,7 @@
 :root {
   --g-mostrador: #3355cc;
   --g-pedidosya: #d83c3c;
+  --g-mercadopago: #009ee3;
   --g-delivery: #e09200;
   --g-ok: #00a383;
   --g-curso: #e09200;
@@ -13,6 +14,7 @@
 :root[data-theme="dark"] {
   --g-mostrador: #5470ea;
   --g-pedidosya: #e34a6a;
+  --g-mercadopago: #2bb3f0;
   --g-delivery: #c98500;
   --g-ok: #00a383;
   --g-curso: #c98500;
