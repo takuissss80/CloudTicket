@@ -3,11 +3,12 @@ import type { Comanda } from '../types'
 import { FORMAS_PAGO } from '../types'
 import { TEXTO_ACCION, accionPendiente, etiquetaEstado, minutosDelivery } from '../lib/estados'
 import type { AccionTablero } from './Tablero'
-import { useApp, useCocinaActiva, useNombreLocal } from '../store/app'
-import { usePedido } from '../store/pedido'
+import { useApp, useCocinaActiva, useLocalActivo, useNombreLocal } from '../store/app'
+import { calcularEnvio, usePedido } from '../store/pedido'
+import { repo } from '../data'
 import { construirTicket } from '../lib/ticket'
 import { hora, money } from '../lib/format'
-import { Btn, Confirmar, Modal } from './ui'
+import { Btn, Campo, Confirmar, Modal, inputCls } from './ui'
 import { TicketPreview } from './TicketPreview'
 
 export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comanda; onClose: () => void; onAccion: (a: AccionTablero) => void }) {
@@ -18,10 +19,13 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
   const sucursal = useNombreLocal()
   const editar = usePedido(s => s.editar)
   const [confirmarAnular, setConfirmarAnular] = useState(false)
+  // Pasar de mostrador a delivery o al revés: cualquier usuario del local
+  const [cambiarTipo, setCambiarTipo] = useState(false)
   const c = comanda
   const accion = accionPendiente(c, cocina)
   const viaje = minutosDelivery(c)
   const anulada = c.estado === 'anulada'
+  const puedeCambiarTipo = !anulada && c.estado !== 'entregado'
 
   const ticket = useMemo(() => construirTicket(c, {
     ancho: impresoras[0]?.ancho ?? 48, tipo: 'comanda', zonas: catalogo.zonas, nombreLocal: sucursal,
@@ -41,6 +45,7 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
           {!anulada && !encargado && <span className="text-sm text-gris">Para modificar o anular, pedíselo a un encargado.</span>}
           <div className="ml-auto flex flex-wrap gap-2">
             {!anulada && encargado && <Btn onClick={() => { editar(c); onClose() }}>Editar pedido</Btn>}
+            {puedeCambiarTipo && <Btn onClick={() => setCambiarTipo(true)}>{c.tipo === 'mostrador' ? 'Pasar a delivery' : 'Pasar a mostrador'}</Btn>}
             <Btn onClick={() => reimprimir(c)}>Reimprimir</Btn>
             {c.tipo === 'delivery' && c.repartidorId && accion && (
               <Btn onClick={() => onAccion({ tipo: 'asignar', id: c.id })}>Cambiar moto</Btn>
@@ -120,6 +125,9 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
         </div>
       </div>
 
+      {cambiarTipo && (c.tipo === 'mostrador'
+        ? <PasarADelivery comanda={c} onClose={() => setCambiarTipo(false)} onHecho={onClose} />
+        : <PasarAMostrador comanda={c} onClose={() => setCambiarTipo(false)} onHecho={onClose} />)}
       {confirmarAnular && (
         <Confirmar
           texto={`¿Anular la comanda #${c.numero}?`}
@@ -130,5 +138,74 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
         />
       )}
     </Modal>
+  )
+}
+
+/** Mostrador → delivery: pide la dirección y calcula el envío como al tomar el pedido */
+function PasarADelivery({ comanda: c, onClose, onHecho }: { comanda: Comanda; onClose: () => void; onHecho: () => void }) {
+  const { catalogo, refrescar, avisar } = useApp()
+  const local = useLocalActivo()
+  const [d, setD] = useState({ nombre: c.clienteNombre ?? '', telefono: c.clienteTel ?? '', direccion: '', entreCalles: '', zonaId: '' })
+  const [guardando, setGuardando] = useState(false)
+  const envio = calcularEnvio({ tipo: 'delivery', zonaId: d.zonaId || undefined, envioManual: undefined, items: c.items }, catalogo.zonas, catalogo.productos, local)
+  const total = Math.max(0, c.total - (c.costoEnvio ?? 0) + envio)
+  const guardar = async () => {
+    setGuardando(true)
+    try {
+      await repo.cambiarTipoComanda(c.id, 'delivery', {
+        clienteNombre: d.nombre, clienteTel: d.telefono, direccion: d.direccion, entreCalles: d.entreCalles,
+        zonaId: d.zonaId || undefined, costoEnvio: envio,
+      })
+      avisar(`Comanda #${c.numero} pasada a delivery`)
+      await refrescar()
+      onHecho()
+    } catch (e) { avisar(e instanceof Error ? e.message : String(e), 'error'); setGuardando(false) }
+  }
+  return (
+    <Modal titulo={`Pasar la #${c.numero} a delivery`} onClose={onClose} ancho="max-w-xl"
+      pie={<div className="flex items-center justify-end gap-2">
+        <span className="mr-auto text-[15px]">Envío {money(envio)} · Total <b>{money(total)}</b></span>
+        <Btn onClick={onClose}>Cancelar</Btn>
+        <Btn tono="tomate" disabled={!d.direccion.trim() || guardando} onClick={guardar}>Pasar a delivery</Btn>
+      </div>}>
+      <form className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); if (d.direccion.trim()) guardar() }}>
+        <Campo label="Dirección" className="sm:col-span-2">
+          <input autoFocus value={d.direccion} onChange={e => setD({ ...d, direccion: e.target.value })} className={inputCls} placeholder="Calle y número" />
+        </Campo>
+        <Campo label="Entre calles"><input value={d.entreCalles} onChange={e => setD({ ...d, entreCalles: e.target.value })} className={inputCls} /></Campo>
+        <Campo label="Zona de envío">
+          <select value={d.zonaId} onChange={e => setD({ ...d, zonaId: e.target.value })} className={inputCls}>
+            <option value="">Sin zona</option>
+            {catalogo.zonas.map(z => <option key={z.id} value={z.id}>{z.nombre} (${z.costo})</option>)}
+          </select>
+        </Campo>
+        <Campo label="Nombre (opcional)"><input value={d.nombre} onChange={e => setD({ ...d, nombre: e.target.value })} className={inputCls} /></Campo>
+        <Campo label="Teléfono"><input inputMode="tel" value={d.telefono} onChange={e => setD({ ...d, telefono: e.target.value })} className={inputCls} /></Campo>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  )
+}
+
+/** Delivery → mostrador: se saca el envío y la moto */
+function PasarAMostrador({ comanda: c, onClose, onHecho }: { comanda: Comanda; onClose: () => void; onHecho: () => void }) {
+  const { refrescar, avisar } = useApp()
+  const envio = c.costoEnvio ?? 0
+  const detalle = [
+    envio > 0 ? `Se saca el envío (${money(envio)}): el total queda en ${money(Math.max(0, c.total - envio))}.` : '',
+    c.repartidorNombre ? `Se saca la moto (${c.repartidorNombre}).` : '',
+    'El cliente lo retira en el local.',
+  ].filter(Boolean).join(' ')
+  return (
+    <Confirmar texto={`¿Pasar la #${c.numero} a mostrador?`} detalle={detalle} accion="Pasar a mostrador" tono="pizarra"
+      onNo={onClose}
+      onSi={async () => {
+        try {
+          await repo.cambiarTipoComanda(c.id, 'mostrador')
+          avisar(`Comanda #${c.numero} pasada a mostrador`)
+          await refrescar()
+          onHecho()
+        } catch (e) { avisar(e instanceof Error ? e.message : String(e), 'error'); onClose() }
+      }} />
   )
 }

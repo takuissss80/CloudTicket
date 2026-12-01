@@ -1,4 +1,5 @@
 import type {
+  TipoComanda,
   AjusteLocal, Caja, OrientacionPantalla, VideoPantalla, Pantalla, DatosPantalla, Categoria, Cliente, Comanda, Cupon, ImportacionPedido, MapeoExterno, PedidoExterno, CuponAplicado, UsoCupon, EstadoComanda, Impresora, Ingrediente, NuevaComanda,
   IngresoMercaderia, MovimientoCaja, MovimientoReporte, NuevoIngreso, Pago, PrintJob, StockItem, StockMovimiento, TipoMovStock, Producto, Repartidor, TipoGasto, Sesion, Sucursal, TipoPrintJob, LineaTicket, Usuario, Zona, PedidoFabrica, PlanillaFabricaItem, TipoUsuario, Plan, SaCuenta,
 } from '../types'
@@ -33,6 +34,15 @@ export interface NuevoPrintJob {
   tipo: TipoPrintJob
   contenido: LineaTicket[]
   copias: number
+}
+
+export interface CambioTipo {
+  clienteNombre?: string
+  clienteTel?: string
+  direccion?: string
+  entreCalles?: string
+  zonaId?: string
+  costoEnvio?: number
 }
 
 export interface BusquedaCliente {
@@ -190,6 +200,8 @@ export interface Repo {
   asignarRepartidor(comandaId: string, repartidorId: string): Promise<void>
   /** Saca la moto asignada (por si se eligió mal); vuelve a quedar sin moto */
   quitarRepartidor(comandaId: string): Promise<void>
+  /** Pasa el pedido a delivery (con dirección y envío) o a mostrador (sin envío ni moto). Cualquier usuario del local. */
+  cambiarTipoComanda(comandaId: string, tipo: TipoComanda, datos?: CambioTipo): Promise<void>
   /** Entrega el pedido con la forma de pago final */
   entregarComanda(comandaId: string, pagos: Pago[], cobrada: boolean): Promise<void>
   buscarClientes(q: BusquedaCliente): Promise<Cliente[]>

@@ -1164,6 +1164,35 @@ export const localRepo: Repo = {
     guardar()
   },
 
+  async cambiarTipoComanda(comandaId, tipo, d = {}) {
+    const c = db().comandas.find(x => x.id === comandaId)
+    if (!c) throw new Error('Comanda no encontrada')
+    puedeLocal(c.sucursalId)
+    if (c.tipo === tipo) return
+    if (c.estado === 'entregado' || c.estado === 'anulada') throw new Error('El pedido ya está cerrado')
+    if (tipo === 'delivery' && !d.direccion?.trim()) throw new Error('Falta la dirección del envío')
+    const envio = tipo === 'delivery' ? Math.max(0, d.costoEnvio ?? 0) : 0
+    const total = Math.max(0, c.total - (c.costoEnvio ?? 0) + envio)
+    const dif = total - c.total
+    c.tipo = tipo
+    if (d.clienteNombre?.trim()) c.clienteNombre = d.clienteNombre.trim()
+    if (d.clienteTel?.trim()) c.clienteTel = d.clienteTel.trim()
+    c.direccion = tipo === 'delivery' ? d.direccion!.trim() : undefined
+    c.entreCalles = tipo === 'delivery' ? d.entreCalles?.trim() || undefined : undefined
+    c.zonaId = tipo === 'delivery' ? d.zonaId : undefined
+    c.costoEnvio = envio; c.total = total
+    if (tipo === 'mostrador') {
+      c.repartidorId = undefined; c.repartidorNombre = undefined; c.asignadaAt = undefined
+      if (c.estado === 'en_camino') c.estado = c.listoAt ? 'listo' : 'pendiente'
+    }
+    if (dif && c.pagos.length) {
+      const p = [...c.pagos].sort((a, b) => b.monto - a.monto)[0]
+      p.monto = Math.max(0, p.monto + dif)
+    }
+    c.updatedAt = ahora()
+    guardar()
+  },
+
   async quitarRepartidor(comandaId) {
     const c = db().comandas.find(x => x.id === comandaId)
     if (!c) throw new Error('Comanda no encontrada')

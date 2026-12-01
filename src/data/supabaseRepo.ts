@@ -776,6 +776,14 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
     async asignarRepartidor(comandaId, repartidorId) {
       ok(await sb.from('comandas').update({ repartidor_id: repartidorId, asignada_at: new Date().toISOString(), estado: 'en_camino' }).eq('id', comandaId))
     },
+    async cambiarTipoComanda(comandaId, tipo, d = {}) {
+      const r = await sb.rpc('cambiar_tipo_comanda', {
+        p_comanda: comandaId, p_tipo: tipo, p_cliente_nombre: d.clienteNombre ?? null, p_cliente_tel: d.clienteTel ?? null,
+        p_direccion: d.direccion ?? null, p_entre_calles: d.entreCalles ?? null, p_zona: d.zonaId ?? null, p_costo_envio: d.costoEnvio ?? 0,
+      })
+      if (r.error?.code === 'PGRST202' || r.error?.code === '42883') throw new Error('Falta actualizar la base (migración 0038) para cambiar mostrador/delivery')
+      ok(r)
+    },
     async quitarRepartidor(comandaId) {
       // Si ya había salido de la cocina, vuelve a "listo"
       const r = ok(await sb.from('comandas').select('listo_at').eq('id', comandaId).single()) as Row
