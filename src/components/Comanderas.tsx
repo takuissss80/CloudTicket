@@ -79,7 +79,7 @@ export function Comanderas() {
                   <div className="text-lg font-semibold">{i.nombre}</div>
                   <div className="text-sm text-gris">
                     Imprime {[i.imprimeMostrador && 'mostrador', i.imprimeDelivery && 'delivery'].filter(Boolean).join(' y ') || 'nada (desactivada)'}
-                    , {i.ancho === 32 ? '58 mm' : '80 mm'}, letra {FORMATOS[i.formato ?? 'normal'].nombre.toLowerCase()}
+                    , {i.ancho === 32 ? '58 mm' : i.ancho === 42 ? '80 mm angosto' : '80 mm'}, letra {FORMATOS[i.formato ?? 'normal'].nombre.toLowerCase()}
                     {i.mostrarPrecios === false ? ', sin precios' : ''}{i.copias > 1 ? `, ${i.copias} copias` : ''}
                   </div>
                   <div className={`mt-1 text-sm font-semibold ${on ? 'text-albahaca' : i.conToken ? 'text-tinta' : 'text-gris'}`}>
@@ -173,7 +173,9 @@ function EditorComandera({ inicial, onClose, onGuardar }: {
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Papel">
               <select id="comandera-ancho" value={ancho} onChange={e => setAncho(Number(e.target.value))} className={inputCls}>
-                <option value={48}>80 mm (48 letras)</option><option value={32}>58 mm (32 letras)</option>
+                <option value={48}>80 mm (48 letras)</option>
+                <option value={42}>80 mm angosto (42 letras): Bixolon SRP-350 y similares</option>
+                <option value={32}>58 mm (32 letras)</option>
               </select>
             </Campo>
             <Campo label="Copias de cada comanda">
