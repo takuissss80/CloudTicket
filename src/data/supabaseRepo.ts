@@ -583,7 +583,7 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       if (!i.nombre.trim()) throw new Error('Poné un nombre para la comandera (ej: Cocina).')
       const row = {
         sucursal_id: sucursalId, nombre: i.nombre.trim(), imprime_mostrador: i.imprimeMostrador, imprime_delivery: i.imprimeDelivery,
-        copias: Math.max(1, Math.min(5, i.copias || 1)), ancho: i.ancho === 32 ? 32 : 48,
+        copias: Math.max(1, Math.min(5, i.copias || 1)), ancho: [32, 42, 48].includes(i.ancho) ? i.ancho : 48,
         formato: i.formato ?? 'normal', mostrar_precios: i.mostrarPrecios ?? true,
       }
       if (i.id) ok(await sb.from('impresoras').update(row).eq('id', i.id))

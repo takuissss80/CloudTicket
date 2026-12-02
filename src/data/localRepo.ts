@@ -780,7 +780,7 @@ export const localRepo: Repo = {
     puedeLocal(sucursalId)
     if (!i.nombre.trim()) throw new Error('Poné un nombre para la comandera (ej: Cocina).')
     const d = db()
-    const fila = { ...clon(i), nombre: i.nombre.trim(), copias: Math.max(1, Math.min(5, i.copias || 1)), ancho: i.ancho === 32 ? 32 : 48, sucursalId }
+    const fila = { ...clon(i), nombre: i.nombre.trim(), copias: Math.max(1, Math.min(5, i.copias || 1)), ancho: [32, 42, 48].includes(i.ancho) ? i.ancho : 48, sucursalId }
     const k = d.impresoras.findIndex(x => x.id === i.id)
     if (k >= 0) d.impresoras[k] = { ...d.impresoras[k], ...fila, id: d.impresoras[k].id }
     else d.impresoras.push({ ...fila, id: uid() })

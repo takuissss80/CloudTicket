@@ -174,7 +174,7 @@ function EditorComandera({ inicial, onClose, onGuardar }: {
             <Campo label="Papel">
               <select id="comandera-ancho" value={ancho} onChange={e => setAncho(Number(e.target.value))} className={inputCls}>
                 <option value={48}>80 mm (48 letras)</option>
-                <option value={42}>80 mm angosto (42 letras): Bixolon SRP-350 y similares</option>
+                <option value={42}>80 mm angosto (42 letras)</option>
                 <option value={32}>58 mm (32 letras)</option>
               </select>
             </Campo>
