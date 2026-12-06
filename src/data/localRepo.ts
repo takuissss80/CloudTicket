@@ -611,6 +611,29 @@ export const localRepo: Repo = {
     return clon(nueva)
   },
 
+  async activarEnTodos(que, id, activo) {
+    const d = db()
+    if (ses().rol !== 'admin') throw new Error('Solo el administrador')
+    let n = 0
+    if (que === 'categoria') {
+      const c = d.categorias.find(x => x.id === id)
+      if (!c) throw new Error('Categoría no encontrada')
+      c.activa = activo
+      if (activo) {
+        const antes = (d.categoriasOcultas ?? []).length
+        d.categoriasOcultas = (d.categoriasOcultas ?? []).filter(x => !(x.categoriaId === id && (x.modo ?? 'oculta') === 'oculta'))
+        n = antes - d.categoriasOcultas.length
+      }
+    } else {
+      const p = d.productos.find(x => x.id === id)
+      if (!p) throw new Error('Producto no encontrado')
+      p.activo = activo
+      if (activo) for (const a of d.ajustes) if (a.productoId === id && a.oculto) { a.oculto = false; n++ }
+    }
+    guardar('menu')
+    return pausa(n)
+  },
+
   async actualizarProductos(cambios) {
     const d = db()
     for (const c of cambios) {

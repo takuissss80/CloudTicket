@@ -50,6 +50,18 @@ export function MenuAdmin() {
   const despuesDeGuardar = async () => { await cargar(); await refrescarMenu() }
 
   const enLocal = vista !== null
+  // Menú madre: activar o desactivar en todos los locales con un toque
+  const [activando, setActivando] = useState<string | null>(null)
+  const activarEnTodos = async (que: 'categoria' | 'producto', id: string, nombre: string, activo: boolean) => {
+    setActivando(id)
+    try {
+      const n = await repo.activarEnTodos(que, id, activo)
+      const o = que === 'producto' ? 'o' : 'a'
+      avisar(`${nombre}: ${activo ? 'activad' : 'desactivad'}${o} en todos los locales${n ? `. Se volvió a mostrar en ${n} local${n === 1 ? '' : 'es'} donde estaba ocult${o}` : ''}`)
+      await despuesDeGuardar()
+    } catch (e) { avisar(e instanceof Error ? e.message : String(e), 'error') }
+    setActivando(null)
+  }
   const local = sucursales.find(s => s.id === vista)
   const ajustes = useMemo(() => new Map((menu?.ajustes ?? []).map(a => [a.productoId, a])), [menu])
   const categorias = useMemo(() => [...(menu?.categorias ?? [])].sort((a, b) => a.orden - b.orden), [menu])
@@ -234,6 +246,14 @@ export function MenuAdmin() {
                   Mostrar en {local?.nombre ?? 'este local'}
                 </label>
               )}
+              {cat && !busqueda && !enLocal && esAdmin && !cat.sucursalId && (
+                <label className={`flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold ring-1 ${cat.activa ? 'bg-superficie ring-linea' : 'bg-tomate-claro text-tomate ring-tomate'}`}
+                  title="Para todos los locales. Al activarla, también se vuelve a mostrar donde estaba oculta.">
+                  <input type="checkbox" className="size-5 accent-albahaca" disabled={activando === cat.id} checked={cat.activa}
+                    onChange={e => activarEnTodos('categoria', cat.id, cat.nombre, e.target.checked)} />
+                  Activa en todos los locales
+                </label>
+              )}
               {cat && !busqueda && puedeEditar(cat) && <Btn onClick={() => setCatEdit(cat)}>Editar categoría</Btn>}
               {cat && !busqueda && !masivo && <Btn onClick={() => setCopiando(cat)}>Copiar categoría</Btn>}
               {cat && !busqueda && !masivo && <Btn onClick={() => setVerAumento(true)}>Aumentar precios</Btn>}
@@ -250,6 +270,7 @@ export function MenuAdmin() {
                     <th className="px-3 py-2 text-right font-medium">{enLocal ? 'Precio en el local' : 'Precio'}</th>
                     {enLocal && <th className="px-3 py-2 text-center font-medium">Agotado</th>}
                     {enLocal && <th className="px-3 py-2 text-center font-medium">Visible</th>}
+                    {!enLocal && esAdmin && !masivo && <th className="px-3 py-2 text-center font-medium" title="En todos los locales">Activo en todos</th>}
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
@@ -318,6 +339,13 @@ export function MenuAdmin() {
                           <td className="px-3 py-2.5 text-center">
                             <input type="checkbox" aria-label={`${p.nombre} visible en el local`} className="size-5 accent-albahaca" checked={!a?.oculto}
                               onChange={e => guardarAjuste(p, { oculto: !e.target.checked })} />
+                          </td>
+                        )}
+                        {!enLocal && esAdmin && !masivo && (
+                          <td className="px-3 py-2.5 text-center">
+                            {!propio && <input type="checkbox" aria-label={`${p.nombre} activo en todos los locales`} className="size-5 accent-albahaca"
+                              disabled={activando === p.id} checked={p.activo}
+                              onChange={e => activarEnTodos('producto', p.id, p.nombre, e.target.checked)} />}
                           </td>
                         )}
                         <td className="px-3 py-2.5 text-right">

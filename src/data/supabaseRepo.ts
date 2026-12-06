@@ -511,6 +511,17 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       }
     },
 
+    async activarEnTodos(que, id, activo) {
+      if (que === 'categoria') {
+        ok(await sb.from('categorias').update({ activa: activo }).eq('id', id).select('id').single())
+        if (!activo) return 0
+        return (ok(await sb.from('categoria_sucursal').delete().eq('categoria_id', id).eq('modo', 'oculta').select('sucursal_id')) as Row[]).length
+      }
+      ok(await sb.from('productos').update({ activo }).eq('id', id).select('id').single())
+      if (!activo) return 0
+      return (ok(await sb.from('producto_sucursal').update({ oculto: false }).eq('producto_id', id).eq('oculto', true).select('sucursal_id')) as Row[]).length
+    },
+
     async guardarAjuste(sucursalId, a) {
       ok(await sb.from('producto_sucursal').upsert({
         producto_id: a.productoId, sucursal_id: sucursalId, precio: a.precio ?? null,

@@ -149,6 +149,11 @@ export interface Repo {
   guardarProducto(p: ProductoEdicion): Promise<Producto>
   /** Cambia precio, precio mitad y activo de varios productos a la vez (no toca recetas) */
   actualizarProductos(cambios: CambioProducto[]): Promise<void>
+  /**
+   * Menú madre (admin): activa o desactiva una categoría o un producto en todos los locales.
+   * Al activar, también se vuelve a mostrar en los locales donde estaba oculto. Devuelve en cuántos.
+   */
+  activarEnTodos(que: 'categoria' | 'producto', id: string, activo: boolean): Promise<number>
   guardarAjuste(sucursalId: string, a: AjusteLocal): Promise<void>
   quitarAjuste(sucursalId: string, productoId: string): Promise<void>
   /** Mostrar u ocultar una categoría del menú madre en un local */
