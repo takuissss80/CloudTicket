@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PedidosYa } from '../PedidosYa'
 import { useApp, useLocalPro } from '../../store/app'
 import { MenuAdmin } from './MenuAdmin'
 import { Ingredientes } from './Ingredientes'
@@ -12,7 +13,7 @@ import { Cupones } from './Cupones'
 import { Pantallas } from './Pantallas'
 import { PedidoFabrica } from './PedidoFabrica'
 
-export type Pestana = 'menu' | 'caja' | 'stock' | 'ingredientes' | 'repartidores' | 'delivery' | 'cupones' | 'impresion' | 'cocina' | 'fabrica' | 'locales'
+export type Pestana = 'menu' | 'caja' | 'stock' | 'ingredientes' | 'repartidores' | 'delivery' | 'cupones' | 'impresion' | 'cocina' | 'fabrica' | 'locales' | 'pedidosya'
 
 /** Pantalla de administración: menú, ingredientes, locales y usuarios */
 export function Administracion({ onClose, inicial = 'menu' }: { onClose: () => void; inicial?: Pestana }) {
@@ -25,8 +26,8 @@ export function Administracion({ onClose, inicial = 'menu' }: { onClose: () => v
 
   // El encargado general solo edita el menú de cada local
   const pestanas: { key: Pestana; label: string }[] = esGeneral ? [{ key: 'menu', label: 'Menú del local' }] : esAdmin
-    ? [{ key: 'menu', label: 'Menú' }, { key: 'caja', label: 'Caja' }, { key: 'stock', label: 'Stock' }, { key: 'fabrica', label: 'Pedido fábrica' }, { key: 'ingredientes', label: 'Ingredientes' }, { key: 'repartidores', label: 'Repartidores' }, { key: 'delivery', label: 'Delivery' }, { key: 'cupones', label: 'Cupones' }, { key: 'impresion', label: 'Impresión' }, ...(esPro ? [{ key: 'cocina' as const, label: 'Pantallas' }] : []), { key: 'locales', label: 'Locales y usuarios' }]
-    : [...(esEncargado ? [{ key: 'menu' as const, label: 'Menú del local' }] : []), { key: 'caja', label: 'Caja' }, { key: 'stock', label: 'Stock' }, { key: 'fabrica', label: 'Pedido fábrica' }, { key: 'repartidores', label: 'Repartidores' }, { key: 'impresion', label: 'Impresión' }, ...(esEncargado && esPro ? [{ key: 'cocina' as const, label: 'Pantallas' }] : [])]
+    ? [{ key: 'menu', label: 'Menú' }, { key: 'caja', label: 'Caja' }, { key: 'stock', label: 'Stock' }, { key: 'fabrica', label: 'Pedido fábrica' }, { key: 'ingredientes', label: 'Ingredientes' }, { key: 'repartidores', label: 'Repartidores' }, { key: 'delivery', label: 'Delivery' }, { key: 'cupones', label: 'Cupones' }, { key: 'impresion', label: 'Impresión' }, { key: 'pedidosya', label: 'PedidosYa' }, ...(esPro ? [{ key: 'cocina' as const, label: 'Pantallas' }] : []), { key: 'locales', label: 'Locales y usuarios' }]
+    : [...(esEncargado ? [{ key: 'menu' as const, label: 'Menú del local' }] : []), { key: 'caja', label: 'Caja' }, { key: 'stock', label: 'Stock' }, { key: 'fabrica', label: 'Pedido fábrica' }, { key: 'repartidores', label: 'Repartidores' }, { key: 'impresion', label: 'Impresión' }, ...(esEncargado ? [{ key: 'pedidosya' as const, label: 'PedidosYa' }] : []), ...(esEncargado && esPro ? [{ key: 'cocina' as const, label: 'Pantallas' }] : [])]
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-harina">
@@ -56,6 +57,7 @@ export function Administracion({ onClose, inicial = 'menu' }: { onClose: () => v
         {pestana === 'cocina' && esEncargado && !esGeneral && esPro && <Pantallas />}
         {!esGeneral && pestana === 'fabrica' && <PedidoFabrica />}
         {pestana === 'locales' && esAdmin && <Locales />}
+        {!esGeneral && pestana === 'pedidosya' && esEncargado && <PedidosYa embebido />}
       </div>
     </div>
   )

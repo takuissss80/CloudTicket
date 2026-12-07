@@ -17,20 +17,38 @@ const ESTADOS: Record<PedidoExterno['estado'], { label: string; cls: string }> =
 type Pestana = 'pedidos' | 'asociados' | 'probar'
 
 /** Importación automática de pedidos de PedidosYa */
-export function PedidosYa({ onClose }: { onClose: () => void }) {
+export function PedidosYa({ onClose, embebido }: { onClose?: () => void; embebido?: boolean }) {
   const { pedidosExternos, cargarExternos, procesarExternos } = useApp()
   const [pestana, setPestana] = useState<Pestana>('pedidos')
   const errores = (pedidosExternos ?? []).filter(p => p.estado === 'error').length
 
   useEffect(() => { cargarExternos() }, [cargarExternos])
 
+  const secciones = [['pedidos', `Pedidos${errores ? ` (${errores} a revisar)` : ''}`], ['asociados', 'Productos asociados'], ['probar', 'Probar un ticket']] as const
+  const contenido = pedidosExternos === null ? (
+    <p className="rounded-xl bg-muzza-claro p-4">Falta actualizar la base de datos: corré en Supabase la migración <b>0010_spool_y_pedidosya.sql</b>.</p>
+  ) : pestana === 'pedidos' ? <ListaPedidos pedidos={pedidosExternos} onCambio={async () => { await procesarExternos(); await cargarExternos() }} />
+    : pestana === 'asociados' ? <Asociados />
+    : <Probar />
+  // Dentro de Administración (se puede entrar con la caja cerrada)
+  if (embebido) return (
+    <div className="mx-auto max-w-5xl px-4 py-5">
+      <nav className="mb-4 flex flex-wrap gap-1 rounded-lg bg-superficie p-1 ring-1 ring-linea" aria-label="Secciones de PedidosYa">
+        {secciones.map(([k, l]) => (
+          <button key={k} onClick={() => setPestana(k)} aria-current={pestana === k}
+            className={`h-9 rounded-md px-3 font-semibold ${pestana === k ? 'bg-albahaca text-sobre-albahaca' : 'text-tinta hover:bg-harina'}`}>{l}</button>
+        ))}
+      </nav>
+      {contenido}
+    </div>
+  )
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-harina">
       <header className="flex flex-wrap items-center gap-3 bg-barra px-4 py-3 text-white">
         <button onClick={onClose} className="h-10 rounded-lg bg-white/15 px-3 font-semibold hover:bg-white/25">Volver</button>
         <h1 className="font-cond text-3xl font-bold leading-none">Pedidos PedidosYa</h1>
         <nav className="flex flex-wrap gap-1 rounded-lg bg-white/10 p-1 sm:ml-auto" aria-label="Secciones">
-          {([['pedidos', `Pedidos${errores ? ` (${errores} a revisar)` : ''}`], ['asociados', 'Productos asociados'], ['probar', 'Probar un ticket']] as const).map(([k, l]) => (
+          {secciones.map(([k, l]) => (
             <button key={k} onClick={() => setPestana(k)} aria-current={pestana === k}
               className={`h-9 rounded-md px-3 font-semibold ${pestana === k ? 'bg-albahaca text-sobre-albahaca' : 'text-white/85 hover:text-white'}`}>{l}</button>
           ))}
@@ -38,11 +56,7 @@ export function PedidosYa({ onClose }: { onClose: () => void }) {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-4 py-5">
-          {pedidosExternos === null ? (
-            <p className="rounded-xl bg-muzza-claro p-4">Falta actualizar la base de datos: corré en Supabase la migración <b>0010_spool_y_pedidosya.sql</b>.</p>
-          ) : pestana === 'pedidos' ? <ListaPedidos pedidos={pedidosExternos} onCambio={async () => { await procesarExternos(); await cargarExternos() }} />
-            : pestana === 'asociados' ? <Asociados />
-            : <Probar />}
+          {contenido}
         </div>
       </div>
     </div>
