@@ -33,6 +33,11 @@ function Principal({ onSalir, onGeneral }: { onSalir: () => void; onGeneral?: ()
   // Pantalla para los clientes del mostrador: #mostrador
   const [enCocina, setEnCocina] = useState(() => location.hash === '#cocina')
   const [enPantallaMostrador, setEnPantallaMostrador] = useState(() => location.hash === '#mostrador')
+  // Categorías y promos por día: a las 6 de la mañana se rearma el catálogo aunque la pantalla siga abierta
+  useEffect(() => {
+    const id = setInterval(() => useApp.getState().revisarDia(), 5 * 60_000)
+    return () => clearInterval(id)
+  }, [])
   useEffect(() => {
     const f = () => { setEnCocina(location.hash === '#cocina'); setEnPantallaMostrador(location.hash === '#mostrador') }
     addEventListener('hashchange', f)

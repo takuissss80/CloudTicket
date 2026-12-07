@@ -59,7 +59,7 @@ const mapZona = (z: Row): Zona => ({ id: z.id, nombre: z.nombre, costo: num(z.co
 export const mapIngrediente = (r: Row): Ingrediente => ({ id: r.id, nombre: r.nombre, unidad: r.unidad, costo: num(r.costo), activo: r.activo })
 export const mapCategoria = (c: Row): Categoria => ({
   id: c.id, nombre: c.nombre, orden: c.orden, color: c.color, activa: c.activa, sucursalId: opt(c.sucursal_id), padreId: opt(c.padre_id), incluyeEnvio: !!c.incluye_envio,
-  contarComo: opt(c.contar_como),
+  contarComo: opt(c.contar_como), dias: c.dias,
 })
 const mapRepartidor = (r: Row): Repartidor => ({
   id: r.id, nombre: r.nombre, dni: opt(r.dni), telefono: opt(r.telefono), activo: r.activo,
@@ -76,6 +76,7 @@ export function mapProducto(p: Row): Producto {
     id: p.id,
     categoriaId: p.categoria_id,
     sucursalId: opt(p.sucursal_id),
+    dias: p.dias,
     tipo: p.tipo,
     codigo: opt(p.codigo),
     nombre: p.nombre,
@@ -464,6 +465,8 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       if (c.incluyeEnvio !== undefined) row.incluye_envio = c.incluyeEnvio
       // Ídem "contar como" (0040)
       if (c.contarComo !== undefined) row.contar_como = c.contarComo
+      // Ídem días (0041)
+      if (c.dias !== undefined) row.dias = c.dias?.length ? c.dias : null
       const r = c.id
         ? ok(await sb.from('categorias').update(row).eq('id', c.id).select().single())
         : ok(await sb.from('categorias').insert(row).select().single())
@@ -483,6 +486,8 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
         codigo: prod.codigo || null, nombre: prod.nombre, descripcion: prod.descripcion || null, precio: prod.precio,
         precio_mitad: prod.precioMitad ?? null, admite_coccion: prod.admiteCoccion, incluye_envio: prod.incluyeEnvio,
         orden: prod.orden, activo: prod.activo,
+        // Solo si se usa: así funciona aunque falte la migración 0041
+        ...(prod.dias !== undefined ? { dias: prod.dias?.length ? prod.dias : null } : {}),
       }
       const r = (prod.id
         ? ok(await sb.from('productos').update(row).eq('id', prod.id).select('id').single())

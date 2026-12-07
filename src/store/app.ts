@@ -6,6 +6,10 @@ import type { Caja, Comanda, EstadoComanda, Impresora, MovimientoCaja, NuevaComa
 import { interpretarPedido } from '../lib/pedidosya'
 import { jobsParaComanda, ticketPrueba, ticketCierre } from '../lib/ticket'
 import { resolverCatalogo } from '../lib/menu'
+import { diaDelNegocio } from '../lib/dias'
+
+/** Día con el que se armó el catálogo: a las 6 de la mañana cambia y se vuelve a armar */
+let diaCatalogo = -1
 import { usePedido, totales, faltaClienteMostrador } from './pedido'
 
 interface Toast { id: number; texto: string; tipo: 'ok' | 'error' }
@@ -38,6 +42,8 @@ interface AppState {
   cambiarLocal(id: string): Promise<void>
   refrescar(): Promise<void>
   refrescarMenu(): Promise<void>
+  /** Si cambió el día del negocio, vuelve a armar el catálogo (categorías y promos por día) */
+  revisarDia(): void
   salir(): Promise<void>
   abrirCaja(turno: string, dineroInicial: number): Promise<void>
   cambiarDineroInicial(monto: number): Promise<boolean>
@@ -140,11 +146,19 @@ export const useApp = create<AppState>((set, get) => {
       await get().refrescar()
     },
 
+    revisarDia() {
+      const { menu, catalogo, sucursalId } = get()
+      if (!menu || !sucursalId || diaCatalogo === diaDelNegocio()) return
+      diaCatalogo = diaDelNegocio()
+      set({ catalogo: resolverCatalogo(menu, catalogo.zonas, sucursalId) })
+    },
+
     async refrescarMenu() {
       const id = get().sucursalId
       if (!id) return
       const [menu, zonas, sucursales] = await Promise.all([repo.getMenu(id), repo.listZonas(id), repo.listSucursales()])
       // también los locales: el recargo de delivery puede haber cambiado
+      diaCatalogo = diaDelNegocio()
       set({ menu, catalogo: resolverCatalogo(menu, zonas, id), sucursales: sucursales.filter(s => s.activa) })
     },
 

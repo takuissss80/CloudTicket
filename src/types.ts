@@ -162,6 +162,8 @@ export interface Categoria {
   incluyeEnvio?: boolean
   /** En los resúmenes, sus ventas se suman en esta otra categoría (ej.: PROMOS 14MIL → PIZZAS GRANDES) */
   contarComo?: string | null
+  /** Días en que se ofrece (0 = domingo … 6 = sábado). Vacío: todos */
+  dias?: number[] | null
 }
 
 export interface PromoFijo {
@@ -195,6 +197,8 @@ export interface Producto {
   incluyeEnvio: boolean
   orden: number
   activo: boolean
+  /** Días en que se ofrece (0 = domingo … 6 = sábado). Vacío: todos */
+  dias?: number[] | null
   /** Con valor: producto propio de ese local. Sin valor: menú madre */
   sucursalId?: string
   fijos: PromoFijo[]

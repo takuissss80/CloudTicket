@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SelectorDias } from './SelectorDias'
 import type { Categoria, Ingrediente, Producto, PromoSlot, RecetaItem, PromoFijo } from '../../types'
 import type { ProductoEdicion } from '../../data/repo'
 import { repo } from '../../data'
@@ -127,6 +128,10 @@ export function ProductoEditor({ producto, categoriaId, sucursalId, categorias, 
             )}
           </div>
         </section>
+
+        <Campo label="Días que se ofrece">
+          <SelectorDias dias={p.dias ?? []} onChange={d => set({ dias: d })} que={esPromo ? 'la promo' : 'el producto'} />
+        </Campo>
 
         {esPromo && (
           <Campo label="Descripción (se ve al cargar el pedido)">

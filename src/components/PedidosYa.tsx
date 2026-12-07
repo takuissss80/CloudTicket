@@ -4,7 +4,7 @@ import { repo } from '../data'
 import { mensajeError, useApp } from '../store/app'
 import { hora, money } from '../lib/format'
 import { asociarItems, faltantes, interpretarPedido, normalizar, parsearTicket, TICKET_EJEMPLO, type ItemAsociado } from '../lib/pedidosya'
-import { Btn, Confirmar } from './ui'
+import { Btn, Confirmar, inputCls } from './ui'
 
 const ESTADOS: Record<PedidoExterno['estado'], { label: string; cls: string }> = {
   pendiente: { label: 'Esperando', cls: 'bg-muzza-claro text-tinta' },
@@ -192,29 +192,59 @@ function FilaAsociar({ item, productos, valor, onChange }: {
 
 // ---------------------------------------------------------------------
 function Asociados() {
-  const { catalogo, avisar } = useApp()
+  const { menu, avisar } = useApp()
   const [mapeos, setMapeos] = useState<MapeoExterno[] | null>(null)
+  const [nuevo, setNuevo] = useState({ texto: '', productoId: '' })
   const cargar = useCallback(async () => setMapeos(await repo.listMapeos()), [])
   useEffect(() => { cargar().catch(e => avisar(mensajeError(e), 'error')) }, [cargar, avisar])
+  // Todos los productos del menú (también los que hoy no se ofrecen), agrupados por categoría
+  const opciones = useMemo(() => {
+    const cats = [...menu.categorias].sort((a, b) => a.orden - b.orden)
+    return cats.map(c => ({ c, productos: menu.productos.filter(p => p.categoriaId === c.id && p.tipo !== 'extra').sort((a, b) => a.orden - b.orden) }))
+      .filter(g => g.productos.length)
+  }, [menu])
+  const guardar = async (texto: string, productoId: string) => {
+    try {
+      await repo.guardarMapeo({ canal: 'pedidosya', texto: normalizar(texto), productoId: productoId || undefined, ignorar: !productoId })
+      await cargar()
+      avisar('Asociación guardada: los próximos pedidos la usan')
+    } catch (e) { avisar(mensajeError(e), 'error') }
+  }
+  const selectProducto = (valor: string, onChange: (v: string) => void, etiqueta: string) => (
+    <select aria-label={etiqueta} value={valor} onChange={e => onChange(e.target.value)} className={`${inputCls} h-10 min-w-0 flex-1`}>
+      <option value="">Se ignora (no es un producto)</option>
+      {opciones.map(g => (
+        <optgroup key={g.c.id} label={g.c.nombre}>
+          {g.productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  )
   return (
     <div className="space-y-3">
       <div>
         <h2 className="font-cond text-3xl font-bold">Productos asociados</h2>
-        <p className="text-[15px] text-gris">Cómo se llama cada producto en PedidosYa y a cuál de tu menú corresponde. Sirve para todos los locales. Los que tienen el mismo nombre que en tu menú se reconocen solos.</p>
+        <p className="text-[15px] text-gris">Cómo se llama cada producto en PedidosYa y a cuál de tu menú corresponde. Sirve para todos los locales. Los que tienen el mismo nombre que en tu menú se reconocen solos; si se reconoce mal (por ejemplo, hay dos productos con el mismo nombre), asocialo acá y desde el próximo pedido se usa este.</p>
       </div>
+      <form className="flex flex-wrap items-center gap-2 rounded-xl bg-superficie p-3 ring-1 ring-linea"
+        onSubmit={async e => { e.preventDefault(); if (!nuevo.texto.trim()) return; await guardar(nuevo.texto, nuevo.productoId); setNuevo({ texto: '', productoId: '' }) }}>
+        <input value={nuevo.texto} onChange={e => setNuevo({ ...nuevo, texto: e.target.value })} placeholder="Nombre como viene en PedidosYa"
+          aria-label="Nombre como viene en PedidosYa" className={`${inputCls} h-10 min-w-0 flex-1`} />
+        <span className="text-gris">→</span>
+        {selectProducto(nuevo.productoId, v => setNuevo({ ...nuevo, productoId: v }), 'Producto de tu menú')}
+        <Btn tono="albahaca" type="submit" disabled={!nuevo.texto.trim()}>Asociar</Btn>
+      </form>
       <ul className="divide-y divide-linea rounded-xl bg-superficie ring-1 ring-linea">
-        {mapeos?.map(m => {
-          const p = catalogo.productos.find(x => x.id === m.productoId)
-          return (
-            <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-              <span className="min-w-0 flex-1 font-mono text-[15px]">{m.texto}</span>
-              <span className="text-gris">→</span>
-              <span className="min-w-0 flex-1 font-semibold">{m.ignorar ? <span className="text-gris">Se ignora (no es un producto)</span> : p ? `${p.nombre}${m.variante === 'mitad' ? ' (mitad)' : ''}` : 'Producto borrado'}</span>
-              <button aria-label={`Quitar asociación de ${m.texto}`} onClick={async () => { try { await repo.eliminarMapeo(m.id); await cargar() } catch (e) { avisar(mensajeError(e), 'error') } }}
-                className="size-8 rounded-full text-xl text-gris hover:bg-tomate-claro hover:text-tomate">×</button>
-            </li>
-          )
-        })}
+        {mapeos?.map(m => (
+          <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1 font-mono text-[15px]">{m.texto}</span>
+            <span className="text-gris">→</span>
+            {selectProducto(m.ignorar ? '' : m.productoId ?? '', v => guardar(m.texto, v), `Producto para ${m.texto}`)}
+            <button aria-label={`Quitar asociación de ${m.texto}`} title="Quitar (vuelve a reconocerse por el nombre)"
+              onClick={async () => { try { await repo.eliminarMapeo(m.id); await cargar() } catch (e) { avisar(mensajeError(e), 'error') } }}
+              className="size-8 rounded-full text-xl text-gris hover:bg-tomate-claro hover:text-tomate">×</button>
+          </li>
+        ))}
         {mapeos && !mapeos.length && <li className="px-4 py-8 text-center text-gris">Todavía no asociaste ningún producto. Cuando llegue un pedido con un producto que no se reconoce, lo asociás desde ahí.</li>}
       </ul>
     </div>

@@ -1,12 +1,13 @@
 import type { AjusteLocal, Categoria, Ingrediente, Producto, PromoSlot, RecetaItem, Variante, Zona } from '../types'
 import type { Catalogo, MenuData, Repo } from '../data/repo'
 import * as ejemplo from '../data/menu'
+import { diaDelNegocio, disponibleHoy } from './dias'
 
 /**
  * Arma el catálogo que ve un local: menú madre + productos propios,
  * con los precios del local, sin ocultos ni inactivos.
  */
-export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: string): Catalogo {
+export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: string, dia = diaDelNegocio()): Catalogo {
   const ajustes = new Map(menu.ajustes.map(a => [a.productoId, a]))
   // Contenedoras que en este local no agrupan: sus categorías quedan sueltas
   const sueltas = new Set(menu.categoriasSueltas ?? [])
@@ -14,7 +15,9 @@ export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: stri
   const porId = new Map(cats.map(c => [c.id, c]))
   // Categorías del menú madre que este local no muestra (ni sus productos). Ocultar la de afuera oculta las de adentro.
   const ocultas = new Set((menu.categoriasOcultas ?? []).flatMap(id => [id, ...cats.filter(c => c.padreId === id).map(c => c.id)]))
-  const enLocal = (c: Categoria) => c.activa && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId)
+  // Fuera de sus días, la categoría (y lo que tiene adentro) no se ofrece
+  const hoy = (c?: Categoria) => !c || disponibleHoy(c.dias, dia)
+  const enLocal = (c: Categoria) => c.activa && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId)
   const padreVisible = (c: Categoria) => { const p = c.padreId ? porId.get(c.padreId) : undefined; return !p || enLocal(p) }
   const envioGratis = (id: string) => {
     const c = porId.get(id)
@@ -23,6 +26,10 @@ export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: stri
   const productos = menu.productos
     .filter(p => p.activo && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId))
     .filter(p => !ajustes.get(p.id)?.oculto)
+    .filter(p => {
+      const c = porId.get(p.categoriaId)
+      return disponibleHoy(p.dias, dia) && hoy(c) && hoy(c?.padreId ? porId.get(c.padreId) : undefined)
+    })
     .map(p => {
       const a = ajustes.get(p.id)
       return {

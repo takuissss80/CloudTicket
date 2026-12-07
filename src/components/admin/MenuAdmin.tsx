@@ -3,6 +3,8 @@ import type { AjusteLocal, Categoria, ColorCategoria, Producto } from '../../typ
 import { COLORES_CATEGORIA, colorCategoria } from '../../lib/colores'
 import type { MenuData } from '../../data/repo'
 import { repo } from '../../data'
+import { SelectorDias } from './SelectorDias'
+import { disponibleHoy, textoDias } from '../../lib/dias'
 import type { ModoCategoriaLocal } from '../../data/repo'
 import { mensajeError, useApp } from '../../store/app'
 import { importarMenuEjemplo, nombreCategoria, ordenArbol, precioEnLocal } from '../../lib/menu'
@@ -208,6 +210,7 @@ export function MenuAdmin() {
                   <span className={`min-w-0 flex-1 truncate ${nivel ? 'font-medium' : 'font-semibold'}`}>{c.nombre}{hijas > 0 && <span className="ml-1.5 text-xs font-normal text-gris">{hijas} cat.</span>}</span>
                   {hijas > 0 && <span aria-hidden className={`text-gris transition-transform ${abierta ? 'rotate-90' : ''}`}>›</span>}
                   {c.sucursalId && <span className="rounded bg-muzza-claro px-1.5 text-xs font-semibold">Propia</span>}
+                  {!!c.dias?.length && <span className={`rounded px-1.5 text-xs font-semibold ${disponibleHoy(c.dias) ? 'bg-albahaca-claro text-albahaca' : 'bg-linea text-gris'}`} title={`Se ofrece: ${textoDias(c.dias)}`}>{textoDias(c.dias)}</span>}
                   {ocultas.has(c.id) && <span className="rounded bg-tomate-claro px-1.5 text-xs font-semibold text-tomate">Oculta</span>}
                   {sueltas.has(c.id) && <span className="rounded bg-muzza-claro px-1.5 text-xs font-semibold" title="En este local sus categorías aparecen sueltas">Sueltas</span>}
                   <span className="text-sm tabular-nums text-gris">{n}</span>
@@ -287,6 +290,7 @@ export function MenuAdmin() {
                             {p.tipo === 'extra' && <span className="rounded bg-harina px-1.5 text-gris">Extra</span>}
                             {propio && <span className="rounded bg-muzza-claro px-1.5">Propio del local</span>}
                             {!p.activo && <span className="rounded bg-linea px-1.5">Inactivo</span>}
+                            {!!p.dias?.length && <span className={`rounded px-1.5 ${disponibleHoy(p.dias) ? 'bg-albahaca-claro text-albahaca' : 'bg-linea'}`} title="Días que se ofrece">{textoDias(p.dias)}</span>}
                             {busqueda && <span className="text-gris">{nombreCategoria(categorias.find(c => c.id === p.categoriaId), categorias)}</span>}
                           </div>
                         </td>
@@ -489,6 +493,7 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
   const [guardando, setGuardando] = useState(false)
   const [envio, setEnvio] = useState(!!categoria?.incluyeEnvio)
   const [contarComo, setContarComo] = useState(categoria?.contarComo ?? '')
+  const [dias, setDias] = useState<number[]>(categoria?.dias ?? [])
   // Contenedora del menú madre: cómo se ve en cada local (agrupada, sueltas u oculta)
   const sucursales = useApp(s => s.sucursales)
   const [modos, setModos] = useState<Record<string, ModoCategoriaLocal>>({})
@@ -507,6 +512,7 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
         sucursalId: ambito,
         ...(envio !== !!categoria?.incluyeEnvio ? { incluyeEnvio: envio } : {}),
         ...((contarComo || null) !== (categoria?.contarComo ?? null) ? { contarComo: contarComo || null } : {}),
+        ...(dias.join() !== (categoria?.dias ?? []).join() ? { dias } : {}),
         ...((padre || undefined) !== categoria?.padreId ? { padreId: padre || null } : {}),
       })
       if (!padre) {
@@ -556,6 +562,9 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
           <input type="checkbox" className="mt-0.5 size-5 accent-albahaca" checked={envio} onChange={e => setEnvio(e.target.checked)} />
           <span>Envío gratis <span className="block text-sm text-gris">En delivery, si el pedido tiene un producto de esta categoría (o de las de adentro), no se cobra el envío. Ej.: promos con envío incluido.</span></span>
         </label>
+        <Campo label="Días que se ofrece">
+          <SelectorDias dias={dias} onChange={setDias} que="la categoría" />
+        </Campo>
         <Campo label="En los resúmenes, contar sus ventas como">
           <select value={contarComo} onChange={e => setContarComo(e.target.value)} className={inputCls}>
             <option value="">Esta misma categoría</option>

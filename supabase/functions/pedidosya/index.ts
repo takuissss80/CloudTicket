@@ -473,14 +473,24 @@ var productos = [
   }
 ];
 
+// src/lib/dias.ts
+function diaDelNegocio(ahora = /* @__PURE__ */ new Date()) {
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Argentina/Buenos_Aires", weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(ahora);
+  const dia = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(partes.find((p) => p.type === "weekday").value);
+  const hora = Number(partes.find((p) => p.type === "hour").value);
+  return hora < 6 ? (dia + 6) % 7 : dia;
+}
+var disponibleHoy = (dias, dia = diaDelNegocio()) => !dias?.length || dias.includes(dia);
+
 // src/lib/menu.ts
-function resolverCatalogo(menu, zonas, sucursalId) {
+function resolverCatalogo(menu, zonas, sucursalId, dia = diaDelNegocio()) {
   const ajustes = new Map(menu.ajustes.map((a) => [a.productoId, a]));
   const sueltas = new Set(menu.categoriasSueltas ?? []);
   const cats = menu.categorias.map((c) => c.padreId && sueltas.has(c.padreId) ? { ...c, padreId: void 0 } : c);
   const porId = new Map(cats.map((c) => [c.id, c]));
   const ocultas = new Set((menu.categoriasOcultas ?? []).flatMap((id) => [id, ...cats.filter((c) => c.padreId === id).map((c) => c.id)]));
-  const enLocal = (c) => c.activa && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId);
+  const hoy = (c) => !c || disponibleHoy(c.dias, dia);
+  const enLocal = (c) => c.activa && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId);
   const padreVisible = (c) => {
     const p = c.padreId ? porId.get(c.padreId) : void 0;
     return !p || enLocal(p);
@@ -489,7 +499,10 @@ function resolverCatalogo(menu, zonas, sucursalId) {
     const c = porId.get(id);
     return !!c && (!!c.incluyeEnvio || !!(c.padreId && porId.get(c.padreId)?.incluyeEnvio));
   };
-  const productos2 = menu.productos.filter((p) => p.activo && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId)).filter((p) => !ajustes.get(p.id)?.oculto).map((p) => {
+  const productos2 = menu.productos.filter((p) => p.activo && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId)).filter((p) => !ajustes.get(p.id)?.oculto).filter((p) => {
+    const c = porId.get(p.categoriaId);
+    return disponibleHoy(p.dias, dia) && hoy(c) && hoy(c?.padreId ? porId.get(c.padreId) : void 0);
+  }).map((p) => {
     const a = ajustes.get(p.id);
     return {
       ...p,
@@ -525,13 +538,16 @@ var mapCategoria = (c) => ({
   activa: c.activa,
   sucursalId: opt(c.sucursal_id),
   padreId: opt(c.padre_id),
-  incluyeEnvio: !!c.incluye_envio
+  incluyeEnvio: !!c.incluye_envio,
+  contarComo: opt(c.contar_como),
+  dias: c.dias
 });
 function mapProducto(p) {
   return {
     id: p.id,
     categoriaId: p.categoria_id,
     sucursalId: opt(p.sucursal_id),
+    dias: p.dias,
     tipo: p.tipo,
     codigo: opt(p.codigo),
     nombre: p.nombre,
