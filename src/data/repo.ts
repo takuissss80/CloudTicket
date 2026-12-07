@@ -153,7 +153,7 @@ export interface Repo {
    * Menú madre (admin): activa o desactiva una categoría o un producto en todos los locales.
    * Al activar, también se vuelve a mostrar en los locales donde estaba oculto. Devuelve en cuántos.
    */
-  activarEnTodos(que: 'categoria' | 'producto', id: string, activo: boolean): Promise<number>
+  activarEnTodos(que: 'categoria' | 'producto', id: string, activo: boolean, horas?: number): Promise<number>
   guardarAjuste(sucursalId: string, a: AjusteLocal): Promise<void>
   quitarAjuste(sucursalId: string, productoId: string): Promise<void>
   /** Mostrar u ocultar una categoría del menú madre en un local */

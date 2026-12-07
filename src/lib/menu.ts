@@ -7,7 +7,9 @@ import { diaDelNegocio, disponibleHoy } from './dias'
  * Arma el catálogo que ve un local: menú madre + productos propios,
  * con los precios del local, sin ocultos ni inactivos.
  */
-export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: string, dia = diaDelNegocio()): Catalogo {
+export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: string, dia = diaDelNegocio(), ahora = Date.now()): Catalogo {
+  // Activa, o activada por un rato que todavía no venció
+  const vigente = (activa: boolean, hasta?: string | null) => activa || (!!hasta && Date.parse(hasta) > ahora)
   const ajustes = new Map(menu.ajustes.map(a => [a.productoId, a]))
   // Contenedoras que en este local no agrupan: sus categorías quedan sueltas
   const sueltas = new Set(menu.categoriasSueltas ?? [])
@@ -17,14 +19,14 @@ export function resolverCatalogo(menu: MenuData, zonas: Zona[], sucursalId: stri
   const ocultas = new Set((menu.categoriasOcultas ?? []).flatMap(id => [id, ...cats.filter(c => c.padreId === id).map(c => c.id)]))
   // Fuera de sus días, la categoría (y lo que tiene adentro) no se ofrece
   const hoy = (c?: Categoria) => !c || disponibleHoy(c.dias, dia)
-  const enLocal = (c: Categoria) => c.activa && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId)
+  const enLocal = (c: Categoria) => vigente(c.activa, c.activaHasta) && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId)
   const padreVisible = (c: Categoria) => { const p = c.padreId ? porId.get(c.padreId) : undefined; return !p || enLocal(p) }
   const envioGratis = (id: string) => {
     const c = porId.get(id)
     return !!c && (!!c.incluyeEnvio || !!(c.padreId && porId.get(c.padreId)?.incluyeEnvio))
   }
   const productos = menu.productos
-    .filter(p => p.activo && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId))
+    .filter(p => vigente(p.activo, p.activoHasta) && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId))
     .filter(p => !ajustes.get(p.id)?.oculto)
     .filter(p => {
       const c = porId.get(p.categoriaId)

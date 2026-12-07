@@ -611,14 +611,16 @@ export const localRepo: Repo = {
     return clon(nueva)
   },
 
-  async activarEnTodos(que, id, activo) {
+  async activarEnTodos(que, id, activo, horas) {
+    const hasta = horas ? new Date(Date.now() + horas * 3600_000).toISOString() : null
     const d = db()
     if (ses().rol !== 'admin') throw new Error('Solo el administrador')
     let n = 0
     if (que === 'categoria') {
       const c = d.categorias.find(x => x.id === id)
       if (!c) throw new Error('Categoría no encontrada')
-      c.activa = activo
+      c.activa = horas ? false : activo
+      c.activaHasta = hasta
       if (activo) {
         const antes = (d.categoriasOcultas ?? []).length
         d.categoriasOcultas = (d.categoriasOcultas ?? []).filter(x => !(x.categoriaId === id && (x.modo ?? 'oculta') === 'oculta'))
@@ -627,7 +629,8 @@ export const localRepo: Repo = {
     } else {
       const p = d.productos.find(x => x.id === id)
       if (!p) throw new Error('Producto no encontrado')
-      p.activo = activo
+      p.activo = horas ? false : activo
+      p.activoHasta = hasta
       if (activo) for (const a of d.ajustes) if (a.productoId === id && a.oculto) { a.oculto = false; n++ }
     }
     guardar('menu')

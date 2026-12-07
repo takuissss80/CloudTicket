@@ -148,7 +148,10 @@ export const useApp = create<AppState>((set, get) => {
 
     revisarDia() {
       const { menu, catalogo, sucursalId } = get()
-      if (!menu || !sucursalId || diaCatalogo === diaDelNegocio()) return
+      // Se rearma si cambió el día o si venció (o empezó) algo activado por 24 hs
+      const ahora = Date.now()
+      const temporal = [...menu.categorias.map(c => c.activaHasta), ...menu.productos.map(p => p.activoHasta)].some(h => h && Math.abs(Date.parse(h) - ahora) < 10 * 60_000)
+      if (!menu || !sucursalId || (diaCatalogo === diaDelNegocio() && !temporal)) return
       diaCatalogo = diaDelNegocio()
       set({ catalogo: resolverCatalogo(menu, catalogo.zonas, sucursalId) })
     },

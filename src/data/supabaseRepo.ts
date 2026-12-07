@@ -59,7 +59,7 @@ const mapZona = (z: Row): Zona => ({ id: z.id, nombre: z.nombre, costo: num(z.co
 export const mapIngrediente = (r: Row): Ingrediente => ({ id: r.id, nombre: r.nombre, unidad: r.unidad, costo: num(r.costo), activo: r.activo })
 export const mapCategoria = (c: Row): Categoria => ({
   id: c.id, nombre: c.nombre, orden: c.orden, color: c.color, activa: c.activa, sucursalId: opt(c.sucursal_id), padreId: opt(c.padre_id), incluyeEnvio: !!c.incluye_envio,
-  contarComo: opt(c.contar_como), dias: c.dias,
+  contarComo: opt(c.contar_como), dias: c.dias, activaHasta: c.activa_hasta,
 })
 const mapRepartidor = (r: Row): Repartidor => ({
   id: r.id, nombre: r.nombre, dni: opt(r.dni), telefono: opt(r.telefono), activo: r.activo,
@@ -77,6 +77,7 @@ export function mapProducto(p: Row): Producto {
     categoriaId: p.categoria_id,
     sucursalId: opt(p.sucursal_id),
     dias: p.dias,
+    activoHasta: p.activo_hasta,
     tipo: p.tipo,
     codigo: opt(p.codigo),
     nombre: p.nombre,
@@ -519,13 +520,22 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       }
     },
 
-    async activarEnTodos(que, id, activo) {
+    async activarEnTodos(que, id, activo, horas) {
+      // Por un rato (24 hs): queda desactivada con una hora de fin; si falta la migración 0042 se avisa
+      const hasta = horas ? new Date(Date.now() + horas * 3600_000).toISOString() : null
+      const conHasta = async (tabla: string, campoActivo: string, campoHasta: string) => {
+        const r = await sb.from(tabla).update({ [campoActivo]: horas ? false : activo, [campoHasta]: hasta }).eq('id', id).select('id').single()
+        if (r.error && ['PGRST204', '42703'].includes(r.error.code ?? '')) {
+          if (horas) throw new Error('Falta actualizar la base (migración 0042) para activar por 24 hs')
+          ok(await sb.from(tabla).update({ [campoActivo]: activo }).eq('id', id).select('id').single())
+        } else ok(r)
+      }
       if (que === 'categoria') {
-        ok(await sb.from('categorias').update({ activa: activo }).eq('id', id).select('id').single())
+        await conHasta('categorias', 'activa', 'activa_hasta')
         if (!activo) return 0
         return (ok(await sb.from('categoria_sucursal').delete().eq('categoria_id', id).eq('modo', 'oculta').select('sucursal_id')) as Row[]).length
       }
-      ok(await sb.from('productos').update({ activo }).eq('id', id).select('id').single())
+      await conHasta('productos', 'activo', 'activo_hasta')
       if (!activo) return 0
       return (ok(await sb.from('producto_sucursal').update({ oculto: false }).eq('producto_id', id).eq('oculto', true).select('sucursal_id')) as Row[]).length
     },

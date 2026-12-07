@@ -483,14 +483,15 @@ function diaDelNegocio(ahora = /* @__PURE__ */ new Date()) {
 var disponibleHoy = (dias, dia = diaDelNegocio()) => !dias?.length || dias.includes(dia);
 
 // src/lib/menu.ts
-function resolverCatalogo(menu, zonas, sucursalId, dia = diaDelNegocio()) {
+function resolverCatalogo(menu, zonas, sucursalId, dia = diaDelNegocio(), ahora = Date.now()) {
+  const vigente = (activa, hasta) => activa || !!hasta && Date.parse(hasta) > ahora;
   const ajustes = new Map(menu.ajustes.map((a) => [a.productoId, a]));
   const sueltas = new Set(menu.categoriasSueltas ?? []);
   const cats = menu.categorias.map((c) => c.padreId && sueltas.has(c.padreId) ? { ...c, padreId: void 0 } : c);
   const porId = new Map(cats.map((c) => [c.id, c]));
   const ocultas = new Set((menu.categoriasOcultas ?? []).flatMap((id) => [id, ...cats.filter((c) => c.padreId === id).map((c) => c.id)]));
   const hoy = (c) => !c || disponibleHoy(c.dias, dia);
-  const enLocal = (c) => c.activa && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId);
+  const enLocal = (c) => vigente(c.activa, c.activaHasta) && hoy(c) && !ocultas.has(c.id) && (!c.sucursalId || c.sucursalId === sucursalId);
   const padreVisible = (c) => {
     const p = c.padreId ? porId.get(c.padreId) : void 0;
     return !p || enLocal(p);
@@ -499,7 +500,7 @@ function resolverCatalogo(menu, zonas, sucursalId, dia = diaDelNegocio()) {
     const c = porId.get(id);
     return !!c && (!!c.incluyeEnvio || !!(c.padreId && porId.get(c.padreId)?.incluyeEnvio));
   };
-  const productos2 = menu.productos.filter((p) => p.activo && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId)).filter((p) => !ajustes.get(p.id)?.oculto).filter((p) => {
+  const productos2 = menu.productos.filter((p) => vigente(p.activo, p.activoHasta) && (!p.sucursalId || p.sucursalId === sucursalId) && !ocultas.has(p.categoriaId)).filter((p) => !ajustes.get(p.id)?.oculto).filter((p) => {
     const c = porId.get(p.categoriaId);
     return disponibleHoy(p.dias, dia) && hoy(c) && hoy(c?.padreId ? porId.get(c.padreId) : void 0);
   }).map((p) => {
@@ -540,7 +541,8 @@ var mapCategoria = (c) => ({
   padreId: opt(c.padre_id),
   incluyeEnvio: !!c.incluye_envio,
   contarComo: opt(c.contar_como),
-  dias: c.dias
+  dias: c.dias,
+  activaHasta: c.activa_hasta
 });
 function mapProducto(p) {
   return {
@@ -548,6 +550,7 @@ function mapProducto(p) {
     categoriaId: p.categoria_id,
     sucursalId: opt(p.sucursal_id),
     dias: p.dias,
+    activoHasta: p.activo_hasta,
     tipo: p.tipo,
     codigo: opt(p.codigo),
     nombre: p.nombre,

@@ -54,12 +54,12 @@ export function MenuAdmin() {
   const enLocal = vista !== null
   // Menú madre: activar o desactivar en todos los locales con un toque
   const [activando, setActivando] = useState<string | null>(null)
-  const activarEnTodos = async (que: 'categoria' | 'producto', id: string, nombre: string, activo: boolean) => {
+  const activarEnTodos = async (que: 'categoria' | 'producto', id: string, nombre: string, activo: boolean, horas?: number) => {
     setActivando(id)
     try {
-      const n = await repo.activarEnTodos(que, id, activo)
+      const n = await repo.activarEnTodos(que, id, activo, horas)
       const o = que === 'producto' ? 'o' : 'a'
-      avisar(`${nombre}: ${activo ? 'activad' : 'desactivad'}${o} en todos los locales${n ? `. Se volvió a mostrar en ${n} local${n === 1 ? '' : 'es'} donde estaba ocult${o}` : ''}`)
+      avisar(`${nombre}: ${horas ? `activad${o} por ${horas} hs en todos los locales (después se desactiva sol${o})` : `${activo ? 'activad' : 'desactivad'}${o} en todos los locales`}${n ? `. Se volvió a mostrar en ${n} local${n === 1 ? '' : 'es'} donde estaba ocult${o}` : ''}`)
       await despuesDeGuardar()
     } catch (e) { avisar(e instanceof Error ? e.message : String(e), 'error') }
     setActivando(null)
@@ -200,7 +200,8 @@ export function MenuAdmin() {
               const hijas = idsHijas.size
               const n = menu.productos.filter(p => p.categoriaId === c.id || idsHijas.has(p.categoriaId)).length
               const padre = c.padreId ? categorias.find(x => x.id === c.padreId) : undefined
-              const apagada = !c.activa || ocultas.has(c.id) || (!!padre && (!padre.activa || ocultas.has(padre.id)))
+              const prendida = (x: typeof c) => x.activa || (!!x.activaHasta && Date.parse(x.activaHasta) > Date.now())
+              const apagada = !prendida(c) || ocultas.has(c.id) || (!!padre && (!prendida(padre) || ocultas.has(padre.id)))
               const abierta = abiertas.has(c.id)
               return (
                 <button key={c.id} aria-expanded={hijas ? abierta : undefined}
@@ -250,12 +251,17 @@ export function MenuAdmin() {
                 </label>
               )}
               {cat && !busqueda && !enLocal && esAdmin && !cat.sucursalId && (
-                <label className={`flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold ring-1 ${cat.activa ? 'bg-superficie ring-linea' : 'bg-tomate-claro text-tomate ring-tomate'}`}
+                <label className={`flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 font-semibold ring-1 ${cat.activa || (cat.activaHasta && Date.parse(cat.activaHasta) > Date.now()) ? 'bg-superficie ring-linea' : 'bg-tomate-claro text-tomate ring-tomate'}`}
                   title="Para todos los locales. Al activarla, también se vuelve a mostrar donde estaba oculta.">
                   <input type="checkbox" className="size-5 accent-albahaca" disabled={activando === cat.id} checked={cat.activa}
                     onChange={e => activarEnTodos('categoria', cat.id, cat.nombre, e.target.checked)} />
                   Activa en todos los locales
                 </label>
+              )}
+              {cat && !busqueda && !enLocal && esAdmin && !cat.sucursalId && !cat.activa && (
+                <Activar24 hasta={cat.activaHasta} ocupado={activando === cat.id}
+                  onActivar={() => activarEnTodos('categoria', cat.id, cat.nombre, true, 24)}
+                  onCortar={() => activarEnTodos('categoria', cat.id, cat.nombre, false)} />
               )}
               {cat && !busqueda && puedeEditar(cat) && <Btn onClick={() => setCatEdit(cat)}>Editar categoría</Btn>}
               {cat && !busqueda && !masivo && <Btn onClick={() => setCopiando(cat)}>Copiar categoría</Btn>}
@@ -347,9 +353,16 @@ export function MenuAdmin() {
                         )}
                         {!enLocal && esAdmin && !masivo && (
                           <td className="px-3 py-2.5 text-center">
-                            {!propio && <input type="checkbox" aria-label={`${p.nombre} activo en todos los locales`} className="size-5 accent-albahaca"
-                              disabled={activando === p.id} checked={p.activo}
-                              onChange={e => activarEnTodos('producto', p.id, p.nombre, e.target.checked)} />}
+                            {!propio && (
+                              <div className="flex flex-col items-center gap-1">
+                                <input type="checkbox" aria-label={`${p.nombre} activo en todos los locales`} className="size-5 accent-albahaca"
+                                  disabled={activando === p.id} checked={p.activo}
+                                  onChange={e => activarEnTodos('producto', p.id, p.nombre, e.target.checked)} />
+                                {!p.activo && <Activar24 chico hasta={p.activoHasta} ocupado={activando === p.id}
+                                  onActivar={() => activarEnTodos('producto', p.id, p.nombre, true, 24)}
+                                  onCortar={() => activarEnTodos('producto', p.id, p.nombre, false)} />}
+                              </div>
+                            )}
                           </td>
                         )}
                         <td className="px-3 py-2.5 text-right">
@@ -783,5 +796,23 @@ function AumentoModal({ categoria, sucursalId, localNombre, onClose, onListo }: 
         {!!valor && <p className="text-[15px]">Ejemplo: {money(ejemplo)} pasa a <b>{money(Math.round(ejemplo * (1 + valor / 100) / redondeo) * redondeo)}</b>.</p>}
       </div>
     </Modal>
+  )
+}
+
+/** Activar por 24 hs (después se desactiva sola), o ver hasta cuándo está y cortarlo antes */
+function Activar24({ hasta, ocupado, onActivar, onCortar, chico }: { hasta?: string | null; ocupado: boolean; onActivar: () => void; onCortar: () => void; chico?: boolean }) {
+  const vigente = !!hasta && Date.parse(hasta) > Date.now()
+  const cuando = vigente ? new Date(hasta!).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+  if (vigente) return (
+    <span className={`inline-flex items-center gap-1.5 rounded-lg bg-albahaca-claro font-semibold text-albahaca ${chico ? 'px-1.5 py-0.5 text-xs' : 'h-10 px-3'}`}>
+      Activa hasta {cuando}
+      <button disabled={ocupado} onClick={onCortar} title="Desactivar ya" aria-label="Desactivar ya" className="rounded px-1 hover:bg-white/60">×</button>
+    </span>
+  )
+  return (
+    <button disabled={ocupado} onClick={onActivar} title="Se activa en todos los locales y a las 24 hs se desactiva sola"
+      className={`rounded-lg font-semibold text-pizarra ring-1 ring-pizarra/40 hover:bg-pizarra-claro disabled:opacity-50 ${chico ? 'px-1.5 py-0.5 text-xs' : 'h-10 px-3'}`}>
+      Activar 24 hs
+    </button>
   )
 }

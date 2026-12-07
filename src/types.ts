@@ -164,6 +164,8 @@ export interface Categoria {
   contarComo?: string | null
   /** Días en que se ofrece (0 = domingo … 6 = sábado). Vacío: todos */
   dias?: number[] | null
+  /** Desactivada pero activada por un rato: se ofrece hasta esta hora */
+  activaHasta?: string | null
 }
 
 export interface PromoFijo {
@@ -199,6 +201,8 @@ export interface Producto {
   activo: boolean
   /** Días en que se ofrece (0 = domingo … 6 = sábado). Vacío: todos */
   dias?: number[] | null
+  /** Desactivado pero activado por un rato: se ofrece hasta esta hora */
+  activoHasta?: string | null
   /** Con valor: producto propio de ese local. Sin valor: menú madre */
   sucursalId?: string
   fijos: PromoFijo[]
