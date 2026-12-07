@@ -266,19 +266,33 @@ function resumir(d: Datos) {
   const prodPorNombre = new Map(d.productos.map(p => [p.nombre, p]))
   const catPorId = new Map(d.categorias.map(c => [c.id, c]))
   const porCat = new Map<string, { nombre: string; cantidad: number; enPromos: number; orden: number }>()
-  const sumar = (productoId: string | undefined, descripcion: string, cant: number, enPromo: boolean) => {
-    const p = (productoId && prodPorId.get(productoId)) || prodPorNombre.get(descripcion)
-    const cat = p ? catPorId.get(p.categoriaId) : undefined
+  const sumarCat = (cat: (typeof d.categorias)[number] | undefined, cant: number, enPromo: boolean) => {
     const k = cat?.id ?? 'otros'
     const f = porCat.get(k) ?? { nombre: cat?.nombre ?? 'Otros', cantidad: 0, enPromos: 0, orden: cat?.orden ?? 999 }
     f.cantidad += cant
     if (enPromo) f.enPromos += cant
     porCat.set(k, f)
   }
+  const producto = (productoId: string | undefined, descripcion: string) =>
+    (productoId && prodPorId.get(productoId)) || prodPorNombre.get(descripcion)
+  const sumar = (productoId: string | undefined, descripcion: string, cant: number, enPromo: boolean) => {
+    const p = producto(productoId, descripcion)
+    sumarCat(p ? catPorId.get(p.categoriaId) : undefined, cant, enPromo)
+  }
   for (const c of validas) for (const it of c.items) {
     sumar(it.productoId, it.descripcion, it.cantidad * (it.variante === 'mitad' ? 0.5 : 1), false)
     for (const comp of it.componentes ?? []) {
       sumar(comp.productoId, comp.descripcion, comp.cantidad * it.cantidad * (comp.variante === 'mitad' ? 0.5 : 1), true)
+    }
+    // Promo sin detalle (las que entran por PedidosYa o Mercado Pago): se cuenta lo que trae según cómo está armada
+    const promo = producto(it.productoId, it.descripcion)
+    if (!it.componentes?.length && promo?.tipo === 'promo') {
+      for (const f of promo.fijos ?? []) sumar(f.productoId, '', f.cantidad * it.cantidad * (f.variante === 'mitad' ? 0.5 : 1), true)
+      for (const sl of promo.slots ?? []) {
+        // Elegidos a mano: la categoría del primero; si no, la categoría del lugar
+        const p0 = sl.productos?.length ? prodPorId.get(sl.productos[0]) : undefined
+        sumarCat(catPorId.get(p0?.categoriaId ?? sl.categoriaId), sl.cantidad * it.cantidad, true)
+      }
     }
   }
   const cantidades = [...porCat.values()].sort((a, b) => a.orden - b.orden)

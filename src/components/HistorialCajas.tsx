@@ -174,6 +174,8 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
                 className={`flex cursor-pointer flex-wrap items-center gap-3 px-4 py-2.5 hover:bg-harina focus:bg-harina focus:outline-none ${c.estado === 'anulada' ? 'text-gris line-through' : ''}`}>
                 <span className="w-10 font-cond text-2xl font-bold tabular-nums">{c.numero}</span>
                 <span className="w-20 text-sm capitalize text-gris">{c.tipo}, {hora(c.createdAt)}</span>
+                {c.canal === 'pedidosya' && <span className="shrink-0 rounded bg-tomate px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">PedidosYa{c.externoId ? ` #${c.externoId}` : ''}</span>}
+                {c.canal === 'mercadopago' && <span className="shrink-0 rounded bg-[#009ee3] px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">MercadoPago{c.externoId ? ` #${c.externoId}` : ''}</span>}
                 <span className="min-w-0 flex-1 truncate">{c.clienteNombre || '—'}{c.repartidorNombre ? <span className="text-sm text-gris"> (moto {c.repartidorNombre})</span> : null}</span>
                 <span className="text-sm text-gris">{c.pagos.map(p => FORMAS_PAGO.find(f => f.key === p.forma)?.label).join(' + ')}</span>
                 <span className="text-xs font-bold">{etiquetaEstado(c)}{!c.cobrada && c.estado !== 'anulada' ? ', sin cobrar' : ''}</span>
