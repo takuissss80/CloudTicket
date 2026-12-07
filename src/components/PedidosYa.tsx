@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { MapeoExterno, PedidoExterno, Producto } from '../types'
+import type { Categoria, MapeoExterno, PedidoExterno, Producto } from '../types'
 import { repo } from '../data'
 import { mensajeError, useApp } from '../store/app'
 import { hora, money } from '../lib/format'
@@ -183,17 +183,9 @@ function FilaAsociar({ item, productos, valor, onChange }: {
         <div className="font-semibold">{item.cantidad} x {item.nombre}</div>
         {item.precio != null && <div className="text-sm text-gris">{money(item.precio)} en PedidosYa</div>}
       </div>
-      <select aria-label={`Producto para ${item.nombre}`} value={valor.ignorar ? '__ignorar' : valor.productoId ?? ''}
-        onChange={e => e.target.value === '__ignorar' ? onChange({ ignorar: true }) : onChange({ productoId: e.target.value || undefined, variante: undefined })}
-        className="h-10 min-w-[220px] flex-1 rounded-lg border border-linea bg-superficie px-2">
-        <option value="">Elegí el producto…</option>
-        {sugeridos.length > 0 && <optgroup label="Parecidos">{sugeridos.map(s => <option key={'s' + s.id} value={s.id}>{s.nombre}</option>)}</optgroup>}
-        {catalogo.categorias.map(c => {
-          const ps = productos.filter(x => x.categoriaId === c.id)
-          return ps.length ? <optgroup key={c.id} label={c.nombre}>{ps.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</optgroup> : null
-        })}
-        <option value="__ignorar">No es un producto (ignorar esta línea)</option>
-      </select>
+      <ElegirProducto categorias={catalogo.categorias} productos={productos} sugeridos={sugeridos} etiqueta={item.nombre}
+        valor={valor.ignorar ? null : valor.productoId ?? ''}
+        onChange={v => v === null ? onChange({ ignorar: true }) : onChange({ productoId: v || undefined, variante: undefined })} />
       {p && p.precioMitad != null && (
         <select aria-label={`Variante de ${item.nombre}`} value={valor.variante ?? 'entera'} onChange={e => onChange({ ...valor, variante: e.target.value as 'entera' | 'mitad' })}
           className="h-10 rounded-lg border border-linea bg-superficie px-2">
@@ -208,7 +200,8 @@ function FilaAsociar({ item, productos, valor, onChange }: {
 function Asociados() {
   const { menu, avisar } = useApp()
   const [mapeos, setMapeos] = useState<MapeoExterno[] | null>(null)
-  const [nuevo, setNuevo] = useState({ texto: '', productoId: '' })
+  const [nuevo, setNuevo] = useState<{ texto: string; productoId: string | null }>({ texto: '', productoId: '' })
+  const [vuelta, setVuelta] = useState(0)
   const cargar = useCallback(async () => setMapeos(await repo.listMapeos()), [])
   useEffect(() => { cargar().catch(e => avisar(mensajeError(e), 'error')) }, [cargar, avisar])
   // Todos los productos del menú (también los que hoy no se ofrecen), agrupados por categoría
@@ -217,22 +210,18 @@ function Asociados() {
     return cats.map(c => ({ c, productos: menu.productos.filter(p => p.categoriaId === c.id && p.tipo !== 'extra').sort((a, b) => a.orden - b.orden) }))
       .filter(g => g.productos.length)
   }, [menu])
-  const guardar = async (texto: string, productoId: string) => {
+  const guardar = async (texto: string, productoId: string | null) => {
+    if (productoId === '') return
     try {
-      await repo.guardarMapeo({ canal: 'pedidosya', texto: normalizar(texto), productoId: productoId || undefined, ignorar: !productoId })
+      await repo.guardarMapeo({ canal: 'pedidosya', texto: normalizar(texto), productoId: productoId ?? undefined, ignorar: productoId === null })
       await cargar()
       avisar('Asociación guardada: los próximos pedidos la usan')
     } catch (e) { avisar(mensajeError(e), 'error') }
   }
-  const selectProducto = (valor: string, onChange: (v: string) => void, etiqueta: string) => (
-    <select aria-label={etiqueta} value={valor} onChange={e => onChange(e.target.value)} className={`${inputCls} h-10 min-w-0 flex-1`}>
-      <option value="">Se ignora (no es un producto)</option>
-      {opciones.map(g => (
-        <optgroup key={g.c.id} label={g.c.nombre}>
-          {g.productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-        </optgroup>
-      ))}
-    </select>
+  // valor: id del producto, '' sin elegir, null = se ignora
+  const selectProducto = (valor: string | null, onChange: (v: string | null) => void, etiqueta: string) => (
+    <ElegirProducto categorias={opciones.map(g => g.c)} productos={opciones.flatMap(g => g.productos)} etiqueta={etiqueta}
+      valor={valor} onChange={onChange} />
   )
   return (
     <div className="space-y-3">
@@ -241,19 +230,19 @@ function Asociados() {
         <p className="text-[15px] text-gris">Cómo se llama cada producto en PedidosYa y a cuál de tu menú corresponde. Sirve para todos los locales. Los que tienen el mismo nombre que en tu menú se reconocen solos; si se reconoce mal (por ejemplo, hay dos productos con el mismo nombre), asocialo acá y desde el próximo pedido se usa este.</p>
       </div>
       <form className="flex flex-wrap items-center gap-2 rounded-xl bg-superficie p-3 ring-1 ring-linea"
-        onSubmit={async e => { e.preventDefault(); if (!nuevo.texto.trim()) return; await guardar(nuevo.texto, nuevo.productoId); setNuevo({ texto: '', productoId: '' }) }}>
+        onSubmit={async e => { e.preventDefault(); if (!nuevo.texto.trim()) return; await guardar(nuevo.texto, nuevo.productoId); setNuevo({ texto: '', productoId: '' }); setVuelta(v => v + 1) }}>
         <input value={nuevo.texto} onChange={e => setNuevo({ ...nuevo, texto: e.target.value })} placeholder="Nombre como viene en PedidosYa"
           aria-label="Nombre como viene en PedidosYa" className={`${inputCls} h-10 min-w-0 flex-1`} />
         <span className="text-gris">→</span>
-        {selectProducto(nuevo.productoId, v => setNuevo({ ...nuevo, productoId: v }), 'Producto de tu menú')}
-        <Btn tono="albahaca" type="submit" disabled={!nuevo.texto.trim()}>Asociar</Btn>
+        <span key={vuelta} className="contents">{selectProducto(nuevo.productoId, v => setNuevo({ ...nuevo, productoId: v }), 'el nombre nuevo')}</span>
+        <Btn tono="albahaca" type="submit" disabled={!nuevo.texto.trim() || nuevo.productoId === ''}>Asociar</Btn>
       </form>
       <ul className="divide-y divide-linea rounded-xl bg-superficie ring-1 ring-linea">
         {mapeos?.map(m => (
           <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1 font-mono text-[15px]">{m.texto}</span>
             <span className="text-gris">→</span>
-            {selectProducto(m.ignorar ? '' : m.productoId ?? '', v => guardar(m.texto, v), `Producto para ${m.texto}`)}
+            {selectProducto(m.ignorar ? null : m.productoId ?? '', v => guardar(m.texto, v), m.texto)}
             <button aria-label={`Quitar asociación de ${m.texto}`} title="Quitar (vuelve a reconocerse por el nombre)"
               onClick={async () => { try { await repo.eliminarMapeo(m.id); await cargar() } catch (e) { avisar(mensajeError(e), 'error') } }}
               className="size-8 rounded-full text-xl text-gris hover:bg-tomate-claro hover:text-tomate">×</button>
@@ -323,6 +312,45 @@ function Probar() {
           </dl>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Elegir un producto en dos pasos: primero la categoría y después el producto de esa categoría.
+ * valor: id del producto, '' sin elegir, null = "no es un producto" (se ignora).
+ */
+function ElegirProducto({ categorias, productos, sugeridos = [], valor, onChange, etiqueta }: {
+  categorias: Categoria[]; productos: Producto[]; sugeridos?: Producto[]; etiqueta: string
+  valor: string | null; onChange: (v: string | null) => void
+}) {
+  const actual = valor ? productos.find(p => p.id === valor) : undefined
+  const [cat, setCat] = useState<string>(() => valor === null ? '__ignorar' : actual?.categoriaId ?? (sugeridos.length ? '__parecidos' : ''))
+  // Si cambia el producto de afuera (otra asociación), se acomoda la categoría
+  useEffect(() => { if (actual && cat !== '__parecidos' && actual.categoriaId !== cat) setCat(actual.categoriaId) }, [actual?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lista = cat === '__parecidos' ? sugeridos : productos.filter(p => p.categoriaId === cat)
+  const conProductos = categorias.filter(c => productos.some(p => p.categoriaId === c.id))
+  const cls = 'h-10 min-w-0 flex-1 rounded-lg border border-linea bg-superficie px-2'
+  return (
+    <div className="flex min-w-[260px] flex-[2] flex-wrap gap-2">
+      <select aria-label={`Categoría para ${etiqueta}`} value={cat} className={`${cls} min-w-[150px]`}
+        onChange={e => {
+          const v = e.target.value
+          setCat(v)
+          if (v === '__ignorar') onChange(null)
+          else if (valor === null || (actual && actual.categoriaId !== v)) onChange('')
+        }}>
+        <option value="">1. Elegí la categoría…</option>
+        {sugeridos.length > 0 && <option value="__parecidos">Parecidos al nombre</option>}
+        {conProductos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+        <option value="__ignorar">No es un producto (ignorar)</option>
+      </select>
+      {cat && cat !== '__ignorar' && (
+        <select aria-label={`Producto para ${etiqueta}`} value={valor ?? ''} onChange={e => onChange(e.target.value)} className={`${cls} min-w-[170px]`}>
+          <option value="">2. Elegí el producto…</option>
+          {lista.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
+      )}
     </div>
   )
 }
