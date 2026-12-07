@@ -160,6 +160,8 @@ export interface Categoria {
   padreId?: string
   /** Sus productos (y los de las categorías de adentro) incluyen el envío: el delivery sale sin costo de envío */
   incluyeEnvio?: boolean
+  /** En los resúmenes, sus ventas se suman en esta otra categoría (ej.: PROMOS 14MIL → PIZZAS GRANDES) */
+  contarComo?: string | null
 }
 
 export interface PromoFijo {

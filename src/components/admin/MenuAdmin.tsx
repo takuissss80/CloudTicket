@@ -488,6 +488,7 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
   const [adentro, setAdentro] = useState<Set<string>>(() => new Set(categoria ? todas.filter(c => c.padreId === categoria.id).map(c => c.id) : []))
   const [guardando, setGuardando] = useState(false)
   const [envio, setEnvio] = useState(!!categoria?.incluyeEnvio)
+  const [contarComo, setContarComo] = useState(categoria?.contarComo ?? '')
   // Contenedora del menú madre: cómo se ve en cada local (agrupada, sueltas u oculta)
   const sucursales = useApp(s => s.sucursales)
   const [modos, setModos] = useState<Record<string, ModoCategoriaLocal>>({})
@@ -505,6 +506,7 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
         id: categoria?.id, nombre: nombre.trim().toUpperCase(), color, orden: pos, activa,
         sucursalId: ambito,
         ...(envio !== !!categoria?.incluyeEnvio ? { incluyeEnvio: envio } : {}),
+        ...((contarComo || null) !== (categoria?.contarComo ?? null) ? { contarComo: contarComo || null } : {}),
         ...((padre || undefined) !== categoria?.padreId ? { padreId: padre || null } : {}),
       })
       if (!padre) {
@@ -554,6 +556,14 @@ function CategoriaEditor({ categoria, sucursalId, orden, menu, onClose, onGuarda
           <input type="checkbox" className="mt-0.5 size-5 accent-albahaca" checked={envio} onChange={e => setEnvio(e.target.checked)} />
           <span>Envío gratis <span className="block text-sm text-gris">En delivery, si el pedido tiene un producto de esta categoría (o de las de adentro), no se cobra el envío. Ej.: promos con envío incluido.</span></span>
         </label>
+        <Campo label="En los resúmenes, contar sus ventas como">
+          <select value={contarComo} onChange={e => setContarComo(e.target.value)} className={inputCls}>
+            <option value="">Esta misma categoría</option>
+            {todas.filter(c => c.id !== categoria?.id && !todas.some(h => h.padreId === c.id)).sort((a, b) => a.orden - b.orden)
+              .map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+          <span className="mt-1 block text-sm text-gris">Ej.: si acá hay pizzas grandes a precio promo, elegí PIZZAS GRANDES y el resumen las cuenta todas juntas.</span>
+        </Campo>
         <Campo label="Dentro de">
           <select id="cat-padre" value={padre} disabled={tieneHijas} onChange={e => setPadre(e.target.value)} className={inputCls}>
             <option value="">Ninguna (va suelta en la pantalla de pedidos)</option>

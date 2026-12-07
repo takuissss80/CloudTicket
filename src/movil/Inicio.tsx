@@ -266,7 +266,11 @@ function resumir(d: Datos) {
   const prodPorNombre = new Map(d.productos.map(p => [p.nombre, p]))
   const catPorId = new Map(d.categorias.map(c => [c.id, c]))
   const porCat = new Map<string, { nombre: string; cantidad: number; enPromos: number; orden: number }>()
-  const sumarCat = (cat: (typeof d.categorias)[number] | undefined, cant: number, enPromo: boolean) => {
+  const sumarCat = (orig: (typeof d.categorias)[number] | undefined, cant: number, enPromo: boolean) => {
+    // Categoría que se cuenta como otra (ej.: PROMOS 14MIL → PIZZAS GRANDES)
+    const destino = orig?.contarComo ? catPorId.get(orig.contarComo) : undefined
+    const cat = destino ?? orig
+    if (destino) enPromo = true
     const k = cat?.id ?? 'otros'
     const f = porCat.get(k) ?? { nombre: cat?.nombre ?? 'Otros', cantidad: 0, enPromos: 0, orden: cat?.orden ?? 999 }
     f.cantidad += cant

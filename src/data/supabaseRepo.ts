@@ -59,6 +59,7 @@ const mapZona = (z: Row): Zona => ({ id: z.id, nombre: z.nombre, costo: num(z.co
 export const mapIngrediente = (r: Row): Ingrediente => ({ id: r.id, nombre: r.nombre, unidad: r.unidad, costo: num(r.costo), activo: r.activo })
 export const mapCategoria = (c: Row): Categoria => ({
   id: c.id, nombre: c.nombre, orden: c.orden, color: c.color, activa: c.activa, sucursalId: opt(c.sucursal_id), padreId: opt(c.padre_id), incluyeEnvio: !!c.incluye_envio,
+  contarComo: opt(c.contar_como),
 })
 const mapRepartidor = (r: Row): Repartidor => ({
   id: r.id, nombre: r.nombre, dni: opt(r.dni), telefono: opt(r.telefono), activo: r.activo,
@@ -461,6 +462,8 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       if (c.padreId !== undefined) row.padre_id = c.padreId
       // Ídem envío gratis (0031): solo se manda si se tocó
       if (c.incluyeEnvio !== undefined) row.incluye_envio = c.incluyeEnvio
+      // Ídem "contar como" (0040)
+      if (c.contarComo !== undefined) row.contar_como = c.contarComo
       const r = c.id
         ? ok(await sb.from('categorias').update(row).eq('id', c.id).select().single())
         : ok(await sb.from('categorias').insert(row).select().single())
