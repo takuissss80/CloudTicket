@@ -196,6 +196,11 @@ export function Inicio() {
                   <div key={c.nombre} className="rounded-xl border border-linea bg-papel px-2 py-3 text-center">
                     <div className="num font-cond text-[28px] font-bold leading-none text-tinta">{fmtCant(c.cantidad)}</div>
                     <div className="mt-1 text-[13px] font-semibold uppercase leading-tight tracking-wide text-gris">{c.nombre}</div>
+                    {c.enPromos > 0 && (
+                      <div className="mt-1 text-[12px] leading-tight text-gris">
+                        {c.cantidad > c.enPromos ? `${fmtCant(c.cantidad - c.enPromos)} sueltas · ` : ''}{fmtCant(c.enPromos)} en promos
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -254,18 +259,27 @@ function resumir(d: Datos) {
     { key: 'anulada', label: 'Anulados', valor: d.comandas.length - validas.length, color: 'var(--g-anulada)' },
   ]
 
-  // Cantidades por categoría del producto (la mitad de pizza cuenta 0,5)
+  // Cantidades por categoría del producto (la mitad de pizza cuenta 0,5).
+  // Lo que viene dentro de una promo también se cuenta en su categoría (ej.: las pizzas de las promos
+  // suman a "Pizzas grandes"), además de la promo en la suya.
   const prodPorId = new Map(d.productos.map(p => [p.id, p]))
   const prodPorNombre = new Map(d.productos.map(p => [p.nombre, p]))
   const catPorId = new Map(d.categorias.map(c => [c.id, c]))
-  const porCat = new Map<string, { nombre: string; cantidad: number; orden: number }>()
-  for (const c of validas) for (const it of c.items) {
-    const p = (it.productoId && prodPorId.get(it.productoId)) || prodPorNombre.get(it.descripcion)
+  const porCat = new Map<string, { nombre: string; cantidad: number; enPromos: number; orden: number }>()
+  const sumar = (productoId: string | undefined, descripcion: string, cant: number, enPromo: boolean) => {
+    const p = (productoId && prodPorId.get(productoId)) || prodPorNombre.get(descripcion)
     const cat = p ? catPorId.get(p.categoriaId) : undefined
     const k = cat?.id ?? 'otros'
-    const f = porCat.get(k) ?? { nombre: cat?.nombre ?? 'Otros', cantidad: 0, orden: cat?.orden ?? 999 }
-    f.cantidad += it.cantidad * (it.variante === 'mitad' ? 0.5 : 1)
+    const f = porCat.get(k) ?? { nombre: cat?.nombre ?? 'Otros', cantidad: 0, enPromos: 0, orden: cat?.orden ?? 999 }
+    f.cantidad += cant
+    if (enPromo) f.enPromos += cant
     porCat.set(k, f)
+  }
+  for (const c of validas) for (const it of c.items) {
+    sumar(it.productoId, it.descripcion, it.cantidad * (it.variante === 'mitad' ? 0.5 : 1), false)
+    for (const comp of it.componentes ?? []) {
+      sumar(comp.productoId, comp.descripcion, comp.cantidad * it.cantidad * (comp.variante === 'mitad' ? 0.5 : 1), true)
+    }
   }
   const cantidades = [...porCat.values()].sort((a, b) => a.orden - b.orden)
 
