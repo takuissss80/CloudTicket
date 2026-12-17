@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"syscall"
 	"unsafe"
@@ -154,8 +155,42 @@ func comandoOculto(nombre string, args ...string) *exec.Cmd {
 	return c
 }
 
+// abrirNavegador abre el panel en su propia ventana (sin pestañas ni barra de direcciones),
+// con Chrome o Edge en "modo aplicación" y un perfil propio del programa: así no depende de
+// las extensiones, pestañas viejas o ajustes del navegador de la PC. Si no hay ninguno, usa el
+// navegador predeterminado como antes.
 func abrirNavegador(url string) {
+	if exe := navegadorParaVentana(); exe != "" {
+		perfil := filepath.Join(os.Getenv("LOCALAPPDATA"), "CloudTicketImpresion", "ventana")
+		_ = os.MkdirAll(perfil, 0o755)
+		c := exec.Command(exe, "--app="+url, "--user-data-dir="+perfil, "--window-size=1100,860",
+			"--no-first-run", "--no-default-browser-check", "--disable-extensions")
+		if c.Start() == nil {
+			return
+		}
+	}
 	_ = comandoOculto("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+// navegadorParaVentana: primero Chrome, después Edge (viene con Windows 10 y 11)
+func navegadorParaVentana() string {
+	var cands []string
+	for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LOCALAPPDATA")} {
+		if base != "" {
+			cands = append(cands, filepath.Join(base, "Google", "Chrome", "Application", "chrome.exe"))
+		}
+	}
+	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
+		if base != "" {
+			cands = append(cands, filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe"))
+		}
+	}
+	for _, c := range cands {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
 }
 
 const claveInicio = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
