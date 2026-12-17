@@ -199,3 +199,12 @@ func TestVistaNoComeLetras(t *testing.T) {
 		t.Fatalf("la vista se comió letras: %q", todo)
 	}
 }
+
+func TestDecodificarMezclado(t *testing.T) {
+	// "Dirección" en PC850 (0xA2) y "Morrón" en UTF-8 en el mismo ticket
+	b := append([]byte("Direcci\xa2n\n1 xGrande Jam"), []byte("ón y Morrón")...)
+	got := decodificar(b)
+	if got != "Dirección\n1 xGrande Jamón y Morrón" {
+		t.Fatalf("mezclado: %q", got)
+	}
+}

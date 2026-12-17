@@ -334,7 +334,7 @@ func ExtraerTexto(data []byte) (texto string, imagen bool, cortes int) {
 	return
 }
 
-// decodificar: UTF-8 si es válido; si no, elige entre Windows-1252 y PC850
+// decodificar: UTF-8 si es válido; si no, elige entre Windows-1252 y PC850 (respetando los acentos que vengan en UTF-8)
 func decodificar(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)
@@ -349,7 +349,17 @@ func decodificar(b []byte) string {
 		}
 	}
 	var sb strings.Builder
-	for _, c := range b {
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		// Texto mezclado (ej.: el gestor de Mercado Pago manda los nombres en UTF-8 dentro
+		// de un ticket en otra codificación): cada acento en UTF-8 se lee como UTF-8
+		if c >= 0xC2 {
+			if r, n := utf8.DecodeRune(b[i:]); r != utf8.RuneError && n > 1 {
+				sb.WriteRune(r)
+				i += n - 1
+				continue
+			}
+		}
 		switch {
 		case c < 0x80:
 			sb.WriteByte(c)

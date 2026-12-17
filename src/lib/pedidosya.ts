@@ -57,7 +57,7 @@ const reItem = /^\s*(\d{1,3}(?:[.,]5)?)\s*(?:x|X|×|u\.?|un\.?|uds?\.?)?\s+(.+)$
 // Mercado Pago pega la x al producto: "1 xSalchichas Chica"
 const reItemXPegada = /^\s*(\d{1,3})\s*[xX×](?=\p{Lu}\p{Ll})(.+)$/u
 const reItemXAlFinal = /^\s*(.+?)\s+[xX×]\s?(\d{1,3})\s*$/
-const reCierre = /^\s*(sub\s*-?\s*total|total|env[ií]o|costo de (env[ií]o|entrega)|delivery|descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|propina|forma de pago|m[eé]todo de pago|medio de pago|pago|abona|paga con|vuelto|cargo|tarifa|recargo)\b/i
+const reCierre = /^\s*(sub\s*-?\s*total|total|env\S{0,3}o|costo de (env[ií]o|entrega)|delivery|descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|propina|forma de pago|m[eé]todo de pago|medio de pago|pago|abona|paga con|vuelto|cargo|tarifa|recargo)\b/i
 const reExtra = /^\s*([-+*•>·]|\s{2,})\s*\S/
 
 function montoDeLinea(l: string) {
@@ -103,7 +103,7 @@ export function parsearTicket(texto: string): TicketLeido {
     const s = l.trim()
     if (/^sub\s*-?\s*total\b/i.test(s)) t.subtotal = montoDeLinea(s) ?? t.subtotal
     else if (/^total\b/i.test(s)) t.total = montoDeLinea(s) ?? t.total
-    else if (/^(env[ií]o|costo de (env[ií]o|entrega)|delivery|cargo de env)/i.test(s)) {
+    else if (/^(env\S{0,3}o\b|costo de (env\S{0,3}o|entrega)|delivery|cargo de env)/i.test(s)) {  // el acento puede llegar roto ("EnvÝo")
       const m = montoDeLinea(s); if (m != null) t.envio = Math.abs(m)
     } else if (/^(descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|dto\.?)/i.test(s)) {
       const m = montoDeLinea(s); if (m != null) t.descuento = (t.descuento ?? 0) + Math.abs(m)
@@ -121,7 +121,12 @@ export function parsearTicket(texto: string): TicketLeido {
       continue
     }
     const item = leerItem(l)
-    if (item) { t.items.push(item); empezo = true }
+    if (item) { t.items.push(item); empezo = true; continue }
+    // Mercado Pago corta los nombres largos en dos renglones:
+    //   "1 xCanasta Jamón Y" / "Morron"  →  "Canasta Jamón Y Morron"
+    if (t.origen === 'mercadopago' && ult && !/[$\d]/.test(l) && !/:/.test(l) && !reEtiquetaMP.test(l)) {
+      ult.nombre = `${ult.nombre} ${l.trim()}`.replace(/\s+/g, ' ')
+    }
   }
   if (t.origen === 'mercadopago') preciosSueltos(lineas, t)
   return t
@@ -263,14 +268,37 @@ export const normalizar = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9/ ]/g, ' ').replace(/\s+/g, ' ').trim()
 
-const palabras = (s: string) => new Set(normalizar(s).split(' ').filter(w => w && !PALABRAS_VACIAS.has(w)))
+// Para comparar se borran los caracteres rotos dentro de la palabra ("Morr├│n" → "morrn")
+const palabras = (s: string) => new Set(
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, ' ')
+    .replace(/[^a-z0-9/ ,.\-]/g, '').replace(/[,.\-]/g, ' ')
+    .split(/\s+/).filter(w => w && !PALABRAS_VACIAS.has(w)).map(w => w.length > 4 ? w.replace(/(es|s)$/, '') : w),
+)
+
+/** Distancia de edición chica (para "morrn" ≈ "morron") */
+function distancia(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 2) return 9
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[a.length][b.length]
+}
+
+/** Misma palabra aunque tenga un acento roto, plural o diminutivo ("canasta" ≈ "canastita") */
+function mismaPalabra(a: string, b: string) {
+  if (a === b) return true
+  if (/\d/.test(a) || /\d/.test(b)) return false
+  if (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5) && Math.abs(a.length - b.length) <= 3) return true
+  return a.length >= 4 && b.length >= 4 && distancia(a, b) <= 1
+}
 
 function parecido(a: string, b: string) {
-  const A = palabras(a), B = palabras(b)
-  if (!A.size || !B.size) return 0
+  const A = [...palabras(a)], B = [...palabras(b)]
+  if (!A.length || !B.length) return 0
   let comun = 0
-  for (const w of A) if (B.has(w)) comun++
-  return comun / (A.size + B.size - comun)
+  for (const w of A) if (B.some(x => mismaPalabra(w, x))) comun++
+  return comun / (A.length + B.length - comun)
 }
 
 const esMitad = (s: string) => /(^|\s)(1\/2|media|mitad)(\s|$)/i.test(normalizar(s))
@@ -300,7 +328,9 @@ export function asociarItems(items: ItemTicket[], productos: Producto[], mapeos:
     const base = mitad ? sinMitad(it.nombre) : clave
     const exacto = vendibles.find(p => normalizar(p.nombre) === base)
     if (exacto) return { ...it, producto: exacto, variante: mitad ? 'mitad' : undefined, como: 'nombre', sugerencias: [] }
-    const puntajes = vendibles.map(p => ({ p, s: parecido(base, p.nombre) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)
+    // Con el nombre original (no el normalizado): así un acento roto no parte la palabra en dos
+    const original = mitad ? it.nombre.replace(/(^|\s)(1\/2|media|mitad)(?=\s|$)/gi, ' ') : it.nombre
+    const puntajes = vendibles.map(p => ({ p, s: parecido(original, p.nombre) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)
     const [uno, dos] = puntajes
     if (uno && uno.s >= 0.75 && (!dos || uno.s - dos.s >= 0.15)) {
       return { ...it, producto: uno.p, variante: mitad ? 'mitad' : undefined, como: 'parecido', sugerencias: [] }

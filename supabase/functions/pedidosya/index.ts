@@ -29,7 +29,7 @@ var reMontoFinal = new RegExp(String.raw`\s+(${MONTO})\s*$`);
 var reItem = /^\s*(\d{1,3}(?:[.,]5)?)\s*(?:x|X|×|u\.?|un\.?|uds?\.?)?\s+(.+)$/;
 var reItemXPegada = /^\s*(\d{1,3})\s*[xX×](?=\p{Lu}\p{Ll})(.+)$/u;
 var reItemXAlFinal = /^\s*(.+?)\s+[xX×]\s?(\d{1,3})\s*$/;
-var reCierre = /^\s*(sub\s*-?\s*total|total|env[ií]o|costo de (env[ií]o|entrega)|delivery|descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|propina|forma de pago|m[eé]todo de pago|medio de pago|pago|abona|paga con|vuelto|cargo|tarifa|recargo)\b/i;
+var reCierre = /^\s*(sub\s*-?\s*total|total|env\S{0,3}o|costo de (env[ií]o|entrega)|delivery|descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|propina|forma de pago|m[eé]todo de pago|medio de pago|pago|abona|paga con|vuelto|cargo|tarifa|recargo)\b/i;
 var reExtra = /^\s*([-+*•>·]|\s{2,})\s*\S/;
 function montoDeLinea(l) {
   const m = l.match(new RegExp(String.raw`(${MONTO})\s*$`));
@@ -67,7 +67,7 @@ function parsearTicket(texto) {
     const s = l.trim();
     if (/^sub\s*-?\s*total\b/i.test(s)) t.subtotal = montoDeLinea(s) ?? t.subtotal;
     else if (/^total\b/i.test(s)) t.total = montoDeLinea(s) ?? t.total;
-    else if (/^(env[ií]o|costo de (env[ií]o|entrega)|delivery|cargo de env)/i.test(s)) {
+    else if (/^(env\S{0,3}o\b|costo de (env\S{0,3}o|entrega)|delivery|cargo de env)/i.test(s)) {
       const m = montoDeLinea(s);
       if (m != null) t.envio = Math.abs(m);
     } else if (/^(descuento|cup[oó]n|bonificaci[oó]n|promoci[oó]n|dto\.?)/i.test(s)) {
@@ -88,6 +88,10 @@ function parsearTicket(texto) {
     if (item) {
       t.items.push(item);
       empezo = true;
+      continue;
+    }
+    if (t.origen === "mercadopago" && ult && !/[$\d]/.test(l) && !/:/.test(l) && !reEtiquetaMP.test(l)) {
+      ult.nombre = `${ult.nombre} ${l.trim()}`.replace(/\s+/g, " ");
     }
   }
   if (t.origen === "mercadopago") preciosSueltos(lineas, t);
@@ -206,13 +210,29 @@ function leerItem(linea) {
 }
 var PALABRAS_VACIAS = /* @__PURE__ */ new Set(["de", "del", "la", "el", "los", "las", "con", "y", "a", "al", "en", "pizza", "pizzas", "x", "u", "un", "una"]);
 var normalizar = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[^a-z0-9/ ]/g, " ").replace(/\s+/g, " ").trim();
-var palabras = (s) => new Set(normalizar(s).split(" ").filter((w) => w && !PALABRAS_VACIAS.has(w)));
+var palabras = (s) => new Set(
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[^a-z0-9/ ,.\-]/g, "").replace(/[,.\-]/g, " ").split(/\s+/).filter((w) => w && !PALABRAS_VACIAS.has(w)).map((w) => w.length > 4 ? w.replace(/(es|s)$/, "") : w)
+);
+function distancia(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function mismaPalabra(a, b) {
+  if (a === b) return true;
+  if (/\d/.test(a) || /\d/.test(b)) return false;
+  if (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5) && Math.abs(a.length - b.length) <= 3) return true;
+  return a.length >= 4 && b.length >= 4 && distancia(a, b) <= 1;
+}
 function parecido(a, b) {
-  const A = palabras(a), B = palabras(b);
-  if (!A.size || !B.size) return 0;
+  const A = [...palabras(a)], B = [...palabras(b)];
+  if (!A.length || !B.length) return 0;
   let comun = 0;
-  for (const w of A) if (B.has(w)) comun++;
-  return comun / (A.size + B.size - comun);
+  for (const w of A) if (B.some((x) => mismaPalabra(w, x))) comun++;
+  return comun / (A.length + B.length - comun);
 }
 var esMitad = (s) => /(^|\s)(1\/2|media|mitad)(\s|$)/i.test(normalizar(s));
 var sinMitad = (s) => normalizar(s).replace(/(^|\s)(1\/2|media|mitad)(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
@@ -231,7 +251,8 @@ function asociarItems(items, productos2, mapeos) {
     const base = mitad ? sinMitad(it.nombre) : clave;
     const exacto = vendibles.find((p) => normalizar(p.nombre) === base);
     if (exacto) return { ...it, producto: exacto, variante: mitad ? "mitad" : void 0, como: "nombre", sugerencias: [] };
-    const puntajes = vendibles.map((p) => ({ p, s: parecido(base, p.nombre) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+    const original = mitad ? it.nombre.replace(/(^|\s)(1\/2|media|mitad)(?=\s|$)/gi, " ") : it.nombre;
+    const puntajes = vendibles.map((p) => ({ p, s: parecido(original, p.nombre) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
     const [uno, dos] = puntajes;
     if (uno && uno.s >= 0.75 && (!dos || uno.s - dos.s >= 0.15)) {
       return { ...it, producto: uno.p, variante: mitad ? "mitad" : void 0, como: "parecido", sugerencias: [] };
