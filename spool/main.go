@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -13,7 +14,7 @@ import (
 )
 
 var (
-	version            = "1.7.10"
+	version            = "1.7.11"
 	servidorPorDefecto = "https://www.cloudticket.com.ar"
 	// Datos públicos de conexión (los mismos que publica la web en /spool-config.json).
 	// Se usan si no se puede bajar la configuración: en algunas redes la web no responde al programa.
@@ -26,7 +27,15 @@ func main() {
 	flag.Parse()
 
 	url := "http://127.0.0.1:" + strconv.Itoa(puertoPanel) + "/"
-	if _, err := iniciarPanel(); err != nil {
+	if _, err := iniciarPanel(); err != nil && cerrarVersionVieja(url) {
+		// Había otra versión corriendo (ej.: se instaló una nueva encima): se cerró y arranca esta
+		time.Sleep(1500 * time.Millisecond)
+		_, err = iniciarPanel()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "No se pudo abrir el panel:", err)
+			os.Exit(1)
+		}
+	} else if err != nil {
 		// Ya está abierto: se le pide al programa que ya corre que muestre su ventana
 		if r, e := http.Get(url + "api/estado"); e == nil {
 			r.Body.Close()
@@ -81,4 +90,28 @@ func asegurarInicioConWindows() {
 	} else if !decidido {
 		registrar("info", "Inicio con Windows activado: el programa arranca solo al prender la PC")
 	}
+}
+
+// cerrarVersionVieja: si el programa que ya corre es de otra versión, le pide que se cierre
+// para que quede la nueva. Devuelve true si lo cerró.
+func cerrarVersionVieja(url string) bool {
+	r, err := http.Get(url + "api/estado")
+	if err != nil {
+		return false
+	}
+	var est struct {
+		Version string `json:"version"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&est)
+	r.Body.Close()
+	if est.Version == "" || est.Version == version {
+		return false
+	}
+	pedido, _ := http.NewRequest("POST", url+"api/salir", nil)
+	pedido.Header.Set("X-CloudTicket", "1")
+	if r2, e := http.DefaultClient.Do(pedido); e == nil {
+		r2.Body.Close()
+		return true
+	}
+	return false
 }
