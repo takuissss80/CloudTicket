@@ -28,7 +28,7 @@ export interface TicketLeido {
   pago?: 'online' | 'efectivo'
   retiro: boolean
   /** De qué gestor vino el ticket */
-  origen: 'pedidosya' | 'mercadopago'
+  origen: 'pedidosya' | 'mercadopago' | 'rappi'
 }
 
 /** "$ 12.500,00" -> 12500 (formato argentino; también 12,500.00) */
@@ -75,6 +75,7 @@ export function parsearTicket(texto: string): TicketLeido {
     else lineas.push(l)
   }
   const todo = lineas.join('\n')
+  if (esRappi(todo)) return parsearRappi(lineas)
   const t: TicketLeido = { items: [], retiro: false, origen: esMercadoPago(todo) ? 'mercadopago' : 'pedidosya' }
 
   const num = todo.match(/(?:pedido|orden|order|n[°ºo]\.?\s*de\s*pedido)\s*(?:n[°ºo.]*|nro\.?|n[uú]mero|id)?\s*[:#]?\s*#?\s*(\d{4,})/i)
@@ -129,6 +130,55 @@ export function parsearTicket(texto: string): TicketLeido {
     }
   }
   if (t.origen === 'mercadopago') preciosSueltos(lineas, t)
+  return t
+}
+
+/** Comanda del portal de Rappi (Chrome la imprime): "ID 491823556", "DETALLE ORDEN", "Total sugerido a facturar" */
+function esRappi(todo: string) {
+  return /rappi/i.test(todo) || (/total sugerido a\s*(facturar)?/i.test(todo) && /detalle\s*orden/i.test(todo))
+}
+
+/**
+ * Rappi, como lo captura la impresora virtual (los renglones pueden venir cortados o pegados):
+ *   Nicolás / ID 491823556 / Restaurante: … / Plataforma: WEB / Fecha orden: … /
+ *   DETALLE ORDEN PRODUCTOS:1 / 1x Empanada carne cortadacuchillo $3.500,00 /
+ *   Subtotal $3.500,00 / Total sugerido a facturar $3.500,00
+ * Rappi cobra y lleva el pedido: entra como delivery cobrado.
+ */
+function parsearRappi(lineas: string[]): TicketLeido {
+  const t: TicketLeido = { items: [], retiro: false, origen: 'rappi', pago: 'online' }
+  const limpias = lineas.map(l => l.trim()).filter(Boolean)
+  const todo = limpias.join('\n')
+  const iId = limpias.findIndex(l => /^ID\s*:?\s*\d{5,}/i.test(l))
+  if (iId >= 0) {
+    t.numero = limpias[iId].match(/\d{5,}/)![0]
+    // El nombre está arriba del ID (Chrome a veces le pega adelante la dirección de la página)
+    for (let i = iId - 1; i >= 0 && i >= iId - 3; i--) {
+      let n = limpias[i]
+      if (/https?:\/\//i.test(n)) n = n.replace(/^.*\/\d*(?=\p{L})/u, '')
+      n = n.replace(/^\d+\s*/, '').trim()
+      if (n && !/rappi/i.test(n)) { t.cliente = n; break }
+    }
+  }
+  // Productos: entre "DETALLE ORDEN" y "Subtotal"/"Total", unidos en un solo texto
+  const iDet = limpias.findIndex(l => /detalle\s*orden/i.test(l))
+  let iFin = limpias.findIndex((l, i) => i > iDet && /^(sub\s*total|total|env[ií\S]{0,3}o|descuento|propina)/i.test(l))
+  if (iFin < 0) iFin = limpias.length
+  if (iDet >= 0) {
+    const cuerpo = limpias.slice(iDet + 1, iFin).join(' ').replace(/\s+/g, ' ')
+    for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*(.+?)\s*\$\s*([\d.,]+)/g)) {
+      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), precio: parsearMonto(m[3]) ?? undefined, extras: [] })
+    }
+    // Sin precios: igual se toman los productos
+    if (!t.items.length) for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*([^$]+?)(?=\s*\d{1,3}\s*[xX×]|$)/g)) {
+      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), extras: [] })
+    }
+  }
+  const monto = (re: RegExp) => { const m = todo.replace(/\n/g, ' ').match(re); return m ? parsearMonto(m[1]) ?? undefined : undefined }
+  t.subtotal = monto(/sub\s*total\s*\$?\s*([\d.,]+)/i)
+  t.envio = monto(/env\S{0,3}o\s*\$?\s*([\d.,]+)/i)
+  t.descuento = monto(/descuento\s*-?\s*\$?\s*([\d.,]+)/i)
+  t.total = monto(/total sugerido a\s*facturar\s*\$?\s*([\d.,]+)/i) ?? t.subtotal
   return t
 }
 
@@ -367,15 +417,15 @@ export function armarImportacion(t: TicketLeido, items: ItemAsociado[]): Importa
   return {
     tipo: t.retiro ? 'mostrador' : 'delivery',
     clienteNombre: t.cliente, clienteTel: t.telefono, direccion: t.direccion,
-    observaciones: [(t.origen === 'mercadopago' ? 'Mercado Pago' : 'PedidosYa') + (t.numero ? ` #${t.numero}` : ''), t.notas].filter(Boolean).join(' · '),
+    observaciones: [({ mercadopago: 'Mercado Pago', rappi: 'Rappi', pedidosya: 'PedidosYa' } as const)[t.origen] + (t.numero ? ` #${t.numero}` : ''), t.notas].filter(Boolean).join(' · '),
     numeroExterno: t.numero,
     canal: t.origen,
     subtotal, costoEnvio: envio, descuento, adicional, total,
     // PedidosYa: siempre entra como cobrado (si el cliente paga en efectivo, igual se marca cobrado).
     // Mercado Pago: cobrado solo si vino abonado.
-    cobrada: t.origen === 'pedidosya' || online,
+    cobrada: t.origen === 'pedidosya' || t.origen === 'rappi' || online,
     items: lineas,
-    pagos: [{ forma: online ? (t.origen === 'mercadopago' ? 'mercado_pago' : 'pedidosya') : 'efectivo', monto: total }],
+    pagos: [{ forma: online ? ({ mercadopago: 'mercado_pago', rappi: 'rappi', pedidosya: 'pedidosya' } as const)[t.origen] : 'efectivo', monto: total }],
   }
 }
 

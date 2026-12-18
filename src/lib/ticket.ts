@@ -254,6 +254,7 @@ export function ticketCierre(d: DatosCierre, ancho: number): LineaTicket[] {
     ['Delivery', (c: Comanda) => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio'],
     ['PedidosYa', (c: Comanda) => c.canal === 'pedidosya'],
     ['Pedidos MercadoPago', (c: Comanda) => c.canal === 'mercadopago'],
+    ['Pedidos Rappi', (c: Comanda) => c.canal === 'rappi'],
   ] as const) {
     const [n, m] = grupo(f)
     if (n) dos(`  ${label} (${n})`, money(m))

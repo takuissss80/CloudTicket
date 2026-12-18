@@ -21,9 +21,9 @@ export function accionPendiente(c: Comanda, cocina = false): AccionComanda {
 }
 
 /** Pedido que entró por un gestor externo (PedidosYa o Mercado Pago): lo lleva su repartidor */
-export const esExterno = (c: Pick<Comanda, 'canal'>) => c.canal === 'pedidosya' || c.canal === 'mercadopago'
+export const esExterno = (c: Pick<Comanda, 'canal'>) => c.canal === 'pedidosya' || c.canal === 'mercadopago' || c.canal === 'rappi'
 /** Nombre del gestor para mostrar */
-export const NOMBRE_CANAL: Record<string, string> = { pedidosya: 'PedidosYa', mercadopago: 'MercadoPago', propio: 'Propio' }
+export const NOMBRE_CANAL: Record<string, string> = { pedidosya: 'PedidosYa', mercadopago: 'MercadoPago', rappi: 'Rappi', propio: 'Propio' }
 
 export function etiquetaEstado(c: Comanda) {
   if (c.estado === 'anulada') return 'Anulada'

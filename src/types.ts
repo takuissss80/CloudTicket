@@ -2,11 +2,11 @@ export type Variante = 'entera' | 'mitad' | 'unica'
 export type Coccion = 'horno' | 'frita'
 export type TipoComanda = 'mostrador' | 'delivery'
 export type EstadoComanda = 'pendiente' | 'en_preparacion' | 'listo' | 'en_camino' | 'entregado' | 'anulada'
-export type FormaPago = 'efectivo' | 'mercado_pago' | 'tarjeta' | 'transferencia' | 'pedidosya'
+export type FormaPago = 'efectivo' | 'mercado_pago' | 'tarjeta' | 'transferencia' | 'pedidosya' | 'rappi'
 
 /** Por dónde entró el pedido */
 /** propio: cargado en el local. pedidosya / mercadopago: entró por el gestor de pedidos de esa app */
-export type CanalVenta = 'propio' | 'pedidosya' | 'mercadopago'
+export type CanalVenta = 'propio' | 'pedidosya' | 'mercadopago' | 'rappi'
 
 /** admin: toda la cuenta. local: un local. general: encargado general (todos los locales, sin caja ni reportes) */
 export type Rol = 'admin' | 'local' | 'general'
@@ -440,6 +440,7 @@ export const FORMAS_PAGO: { key: FormaPago; label: string }[] = [
   { key: 'tarjeta', label: 'Tarjeta' },
   { key: 'transferencia', label: 'Transferencia' },
   { key: 'pedidosya', label: 'PedidosYa (online)' },
+  { key: 'rappi', label: 'Rappi (online)' },
 ]
 
 // ---------------------------------------------------------------------
@@ -544,7 +545,7 @@ export interface ImportacionPedido {
   total: number
   cobrada: boolean
   /** De qué gestor vino */
-  canal?: 'pedidosya' | 'mercadopago'
+  canal?: 'pedidosya' | 'mercadopago' | 'rappi'
   items: { productoId?: string; descripcion: string; variante?: Variante; cantidad: number; precioUnit: number; nota?: string }[]
   pagos: Pago[]
 }

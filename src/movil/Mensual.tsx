@@ -88,6 +88,7 @@ export function Mensual() {
         { key: 'delivery', label: 'Delivery propio', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio') },
         { key: 'pedidosya', label: 'PedidosYa', color: 'var(--g-pedidosya)', ...grupo(c => c.canal === 'pedidosya') },
         { key: 'mercadopago', label: 'Pedidos MercadoPago', color: 'var(--g-mercadopago)', ...grupo(c => c.canal === 'mercadopago') },
+        { key: 'rappi', label: 'Pedidos Rappi', color: 'var(--g-rappi)', ...grupo(c => c.canal === 'rappi') },
       ],
       diferencias: cerradas.reduce((s, c) => s + (c.diferencia ?? 0), 0),
       porLocal: lista && local.valor === 'todos' ? lista.map(s => {

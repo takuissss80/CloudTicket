@@ -176,6 +176,7 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
                 <span className="w-20 text-sm capitalize text-gris">{c.tipo}, {hora(c.createdAt)}</span>
                 {c.canal === 'pedidosya' && <span className="shrink-0 rounded bg-tomate px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">PedidosYa{c.externoId ? ` #${c.externoId}` : ''}</span>}
                 {c.canal === 'mercadopago' && <span className="shrink-0 rounded bg-[#009ee3] px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">MercadoPago{c.externoId ? ` #${c.externoId}` : ''}</span>}
+                {c.canal === 'rappi' && <span className="shrink-0 rounded bg-[#ff441f] px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">Rappi{c.externoId ? ` #${c.externoId}` : ''}</span>}
                 <span className="min-w-0 flex-1 truncate">{c.clienteNombre || '—'}{c.repartidorNombre ? <span className="text-sm text-gris"> (moto {c.repartidorNombre})</span> : null}</span>
                 <span className="text-sm text-gris">{c.pagos.map(p => FORMAS_PAGO.find(f => f.key === p.forma)?.label).join(' + ')}</span>
                 <span className="text-xs font-bold">{etiquetaEstado(c)}{!c.cobrada && c.estado !== 'anulada' ? ', sin cobrar' : ''}</span>
@@ -221,6 +222,7 @@ function VerComanda({ c, onClose }: { c: Comanda; onClose: () => void }) {
             <span className={`rounded-full px-3 py-1 text-sm font-bold ${c.estado === 'anulada' ? 'bg-tomate text-white' : 'bg-harina ring-1 ring-linea'}`}>{etiquetaEstado(c)}</span>
             {c.canal === 'pedidosya' && <span className="rounded-full bg-tomate-claro px-3 py-1 text-sm font-bold">PedidosYa</span>}
             {c.canal === 'mercadopago' && <span className="rounded-full bg-[#009ee3] px-3 py-1 text-sm font-bold text-white">MercadoPago</span>}
+            {c.canal === 'rappi' && <span className="rounded-full bg-[#ff441f] px-3 py-1 text-sm font-bold text-white">Rappi</span>}
             {!c.cobrada && c.estado !== 'anulada' && <span className="rounded-full bg-muzza-claro px-3 py-1 text-sm font-bold">Sin cobrar</span>}
           </div>
           <div className="rounded-xl bg-harina px-4 py-2 ring-1 ring-linea">

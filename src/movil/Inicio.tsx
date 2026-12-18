@@ -251,6 +251,7 @@ function resumir(d: Datos) {
     { key: 'delivery', label: 'Delivery propio', corto: 'Delivery', color: 'var(--g-delivery)', ...grupo(c => c.tipo === 'delivery' && (c.canal ?? 'propio') === 'propio') },
     { key: 'pedidosya', label: 'PedidosYa', corto: 'PedidosYa', color: 'var(--g-pedidosya)', ...grupo(c => c.canal === 'pedidosya') },
     { key: 'mercadopago', label: 'Pedidos MercadoPago', corto: 'MercadoPago', color: 'var(--g-mercadopago)', ...grupo(c => c.canal === 'mercadopago') },
+    { key: 'rappi', label: 'Pedidos Rappi', corto: 'Rappi', color: 'var(--g-rappi)', ...grupo(c => c.canal === 'rappi') },
   ]
 
   const estados = [

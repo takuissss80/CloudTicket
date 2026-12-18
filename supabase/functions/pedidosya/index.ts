@@ -44,6 +44,7 @@ function parsearTicket(texto) {
     else lineas.push(l);
   }
   const todo = lineas.join("\n");
+  if (esRappi(todo)) return parsearRappi(lineas);
   const t = { items: [], retiro: false, origen: esMercadoPago(todo) ? "mercadopago" : "pedidosya" };
   const num2 = todo.match(/(?:pedido|orden|order|n[°ºo]\.?\s*de\s*pedido)\s*(?:n[°ºo.]*|nro\.?|n[uú]mero|id)?\s*[:#]?\s*#?\s*(\d{4,})/i) ?? todo.match(/#\s*(\d{4,})/);
   if (num2) t.numero = num2[1];
@@ -95,6 +96,48 @@ function parsearTicket(texto) {
     }
   }
   if (t.origen === "mercadopago") preciosSueltos(lineas, t);
+  return t;
+}
+function esRappi(todo) {
+  return /rappi/i.test(todo) || /total sugerido a\s*(facturar)?/i.test(todo) && /detalle\s*orden/i.test(todo);
+}
+function parsearRappi(lineas) {
+  const t = { items: [], retiro: false, origen: "rappi", pago: "online" };
+  const limpias = lineas.map((l) => l.trim()).filter(Boolean);
+  const todo = limpias.join("\n");
+  const iId = limpias.findIndex((l) => /^ID\s*:?\s*\d{5,}/i.test(l));
+  if (iId >= 0) {
+    t.numero = limpias[iId].match(/\d{5,}/)[0];
+    for (let i = iId - 1; i >= 0 && i >= iId - 3; i--) {
+      let n = limpias[i];
+      if (/https?:\/\//i.test(n)) n = n.replace(/^.*\/\d*(?=\p{L})/u, "");
+      n = n.replace(/^\d+\s*/, "").trim();
+      if (n && !/rappi/i.test(n)) {
+        t.cliente = n;
+        break;
+      }
+    }
+  }
+  const iDet = limpias.findIndex((l) => /detalle\s*orden/i.test(l));
+  let iFin = limpias.findIndex((l, i) => i > iDet && /^(sub\s*total|total|env[ií\S]{0,3}o|descuento|propina)/i.test(l));
+  if (iFin < 0) iFin = limpias.length;
+  if (iDet >= 0) {
+    const cuerpo = limpias.slice(iDet + 1, iFin).join(" ").replace(/\s+/g, " ");
+    for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*(.+?)\s*\$\s*([\d.,]+)/g)) {
+      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), precio: parsearMonto(m[3]) ?? void 0, extras: [] });
+    }
+    if (!t.items.length) for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*([^$]+?)(?=\s*\d{1,3}\s*[xX×]|$)/g)) {
+      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), extras: [] });
+    }
+  }
+  const monto = (re) => {
+    const m = todo.replace(/\n/g, " ").match(re);
+    return m ? parsearMonto(m[1]) ?? void 0 : void 0;
+  };
+  t.subtotal = monto(/sub\s*total\s*\$?\s*([\d.,]+)/i);
+  t.envio = monto(/env\S{0,3}o\s*\$?\s*([\d.,]+)/i);
+  t.descuento = monto(/descuento\s*-?\s*\$?\s*([\d.,]+)/i);
+  t.total = monto(/total sugerido a\s*facturar\s*\$?\s*([\d.,]+)/i) ?? t.subtotal;
   return t;
 }
 function esMercadoPago(todo) {
@@ -287,7 +330,7 @@ function armarImportacion(t, items) {
     clienteNombre: t.cliente,
     clienteTel: t.telefono,
     direccion: t.direccion,
-    observaciones: [(t.origen === "mercadopago" ? "Mercado Pago" : "PedidosYa") + (t.numero ? ` #${t.numero}` : ""), t.notas].filter(Boolean).join(" \xB7 "),
+    observaciones: [{ mercadopago: "Mercado Pago", rappi: "Rappi", pedidosya: "PedidosYa" }[t.origen] + (t.numero ? ` #${t.numero}` : ""), t.notas].filter(Boolean).join(" \xB7 "),
     numeroExterno: t.numero,
     canal: t.origen,
     subtotal,
@@ -297,9 +340,9 @@ function armarImportacion(t, items) {
     total,
     // PedidosYa: siempre entra como cobrado (si el cliente paga en efectivo, igual se marca cobrado).
     // Mercado Pago: cobrado solo si vino abonado.
-    cobrada: t.origen === "pedidosya" || online,
+    cobrada: t.origen === "pedidosya" || t.origen === "rappi" || online,
     items: lineas,
-    pagos: [{ forma: online ? t.origen === "mercadopago" ? "mercado_pago" : "pedidosya" : "efectivo", monto: total }]
+    pagos: [{ forma: online ? { mercadopago: "mercado_pago", rappi: "rappi", pedidosya: "pedidosya" }[t.origen] : "efectivo", monto: total }]
   };
 }
 function interpretarPedido(texto, productos2, mapeos) {

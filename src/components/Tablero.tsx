@@ -86,7 +86,7 @@ function TarjetaComanda({ c, marcas, onAbrir, onAccion, onQuitarMoto, ahora }: {
           <span className={`font-cond text-5xl font-extrabold leading-[0.85] tabular-nums ${c.estado === 'anulada' ? 'line-through' : ''}`}>{c.numero}</span>
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex items-center gap-2">
-              {esExterno(c) && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white ${c.canal === 'mercadopago' ? 'bg-[#009ee3]' : 'bg-tomate'}`}>{NOMBRE_CANAL[c.canal ?? 'propio']}{c.externoId ? ` #${c.externoId}` : ''}</span>}
+              {esExterno(c) && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white ${c.canal === 'mercadopago' ? 'bg-[#009ee3]' : c.canal === 'rappi' ? 'bg-[#ff441f]' : 'bg-tomate'}`}>{NOMBRE_CANAL[c.canal ?? 'propio']}{c.externoId ? ` #${c.externoId}` : ''}</span>}
               <span className="truncate font-semibold">{c.clienteNombre || (c.tipo === 'mostrador' ? 'Mostrador' : 'Sin nombre')}</span>
             </div>
             {c.tipo === 'delivery' && <div className="truncate text-sm text-gris">{c.direccion}</div>}
