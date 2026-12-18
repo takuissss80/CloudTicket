@@ -125,6 +125,11 @@ func iniciarPanel() (net.Listener, error) {
 		go func() { time.Sleep(300 * time.Millisecond); salir() }()
 		return map[string]bool{"ok": true}, nil
 	})
+	// Otra copia del programa pide mostrar la ventana del panel
+	api("/api/mostrar", func(r *http.Request) (any, error) {
+		go abrirNavegador("http://127.0.0.1:" + strconv.Itoa(puertoPanel) + "/")
+		return map[string]bool{"ok": true}, nil
+	})
 	api("/api/vistas", func(r *http.Request) (any, error) { return ultimasVistas(), nil })
 	api("/api/vistas/limpiar", func(r *http.Request) (any, error) { limpiarVistas(); return map[string]bool{"ok": true}, nil })
 

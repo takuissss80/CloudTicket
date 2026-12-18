@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compila el programa de Windows y lo deja en la web para descargar.
-# Requiere Go 1.22+ (sin librerías externas) y Node (solo para ponerle el ícono al .exe).
+# Requiere Go 1.22+ (usa go-webview2 para la ventana del panel) y Node (solo para ponerle el ícono al .exe).
 set -e
 cd "$(dirname "$0")"
 VERSION=$(sed -n 's/^\tversion *= "\(.*\)"/\1/p' main.go)

@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	version            = "1.7.8"
+	version            = "1.7.9"
 	servidorPorDefecto = "https://www.cloudticket.com.ar"
 	// Datos públicos de conexión (los mismos que publica la web en /spool-config.json).
 	// Se usan si no se puede bajar la configuración: en algunas redes la web no responde al programa.
@@ -27,10 +27,16 @@ func main() {
 
 	url := "http://127.0.0.1:" + strconv.Itoa(puertoPanel) + "/"
 	if _, err := iniciarPanel(); err != nil {
-		// Ya está abierto: solo mostramos el panel
+		// Ya está abierto: se le pide al programa que ya corre que muestre su ventana
 		if r, e := http.Get(url + "api/estado"); e == nil {
 			r.Body.Close()
-			abrirNavegador(url)
+			pedido, _ := http.NewRequest("POST", url+"api/mostrar", nil)
+			pedido.Header.Set("X-CloudTicket", "1")
+			if r2, e2 := http.DefaultClient.Do(pedido); e2 == nil && r2.StatusCode == http.StatusOK {
+				r2.Body.Close()
+				return
+			}
+			abrirEnNavegador(url) // versión vieja corriendo: se abre como antes
 			return
 		}
 		fmt.Fprintln(os.Stderr, "No se pudo abrir el panel:", err)

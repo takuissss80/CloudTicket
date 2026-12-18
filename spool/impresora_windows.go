@@ -155,11 +155,20 @@ func comandoOculto(nombre string, args ...string) *exec.Cmd {
 	return c
 }
 
-// abrirNavegador abre el panel en su propia ventana (sin pestañas ni barra de direcciones),
+// abrirNavegador abre el panel en su propia ventana. Si no hay WebView2,
 // con Chrome o Edge en "modo aplicación" y un perfil propio del programa: así no depende de
 // las extensiones, pestañas viejas o ajustes del navegador de la PC. Si no hay ninguno, usa el
 // navegador predeterminado como antes.
 func abrirNavegador(url string) {
+	// Primero la ventana propia (WebView2); si no se puede, Chrome/Edge en modo aplicación
+	if abrirVentanaPanel(url) {
+		return
+	}
+	abrirEnNavegador(url)
+}
+
+// abrirEnNavegador: Chrome o Edge en modo aplicación con perfil propio; si no, el navegador predeterminado
+func abrirEnNavegador(url string) {
 	if exe := navegadorParaVentana(); exe != "" {
 		perfil := filepath.Join(os.Getenv("LOCALAPPDATA"), "CloudTicketImpresion", "ventana")
 		_ = os.MkdirAll(perfil, 0o755)

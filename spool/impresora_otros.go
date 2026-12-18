@@ -39,7 +39,8 @@ func nombrePC() string { n, _ := os.Hostname(); return n }
 
 func comandoOculto(nombre string, args ...string) *exec.Cmd { return exec.Command(nombre, args...) }
 
-func abrirNavegador(url string) { fmt.Println("Abrí", url) }
+func abrirNavegador(url string)   { fmt.Println("Abrí", url) }
+func abrirEnNavegador(url string) { abrirNavegador(url) }
 
 var inicioSimulado bool
 
