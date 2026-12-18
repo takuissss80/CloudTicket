@@ -2,10 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './movil.css'
 import App from './App.tsx'
+import { AvisoVersion } from '../components/AvisoVersion'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    {/* Al volver a abrir la app, si hay versión nueva se recarga sola */}
+    <AvisoVersion auto />
   </StrictMode>,
 )
 

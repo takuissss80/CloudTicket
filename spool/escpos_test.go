@@ -208,3 +208,9 @@ func TestDecodificarMezclado(t *testing.T) {
 		t.Fatalf("mezclado: %q", got)
 	}
 }
+
+func TestVersionMayor(t *testing.T) {
+	if !versionMayor("1.7.11", "1.7.9") || versionMayor("1.7.9", "1.7.11") || versionMayor("1.8.0", "1.8.0") || !versionMayor("1.8.0", "1.7.11") {
+		t.Fatal("comparación de versiones")
+	}
+}

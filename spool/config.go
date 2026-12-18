@@ -38,7 +38,9 @@ type Config struct {
 	Captura     Captura   `json:"captura"`
 	// InicioDecidido: el usuario ya eligió (o se activó solo la primera vez) si arranca con Windows
 	InicioDecidido bool `json:"inicioDecidido,omitempty"`
-	PrimeraVez     bool `json:"-"`
+	// NoActualizarSolo: no instalar solo las versiones nuevas (por defecto se actualiza solo)
+	NoActualizarSolo bool `json:"noActualizarSolo,omitempty"`
+	PrimeraVez       bool `json:"-"`
 }
 
 var (

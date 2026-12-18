@@ -57,6 +57,8 @@
   .papel .inv { background:#111; color:#fff; }
   .papel .corte { border-top:2px dashed #999; margin:10px -14px; text-align:center; font:11px system-ui; color:#999; }
   .papel .corte::after { content:'✂ corte'; position:relative; top:-8px; background:#fff; padding:0 6px; }
+  .aviso-act { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#1f6f4a; color:#fff; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-weight:600; }
+  .aviso-act button { margin-left:auto; }
   .papel-cab { font:12px system-ui; color:var(--gris); margin-bottom:4px; }
 </style>
 </head>
@@ -68,6 +70,7 @@
   <span id="servidor" class="chip gris">…</span>
 </header>
 <main>
+  <div id="actualizacion" class="aviso-act" hidden></div>
   <section>
     <h2>Comanderas de esta PC</h2>
     <p class="ayuda">Cada comandera de la web se imprime en una impresora de esta PC. El programa tiene que quedar abierto (corre en segundo plano).</p>
@@ -129,9 +132,10 @@
     <h2>Opciones</h2>
     <div class="fila">
       <div><label><input type="checkbox" id="inicio"> Abrir automáticamente al prender la PC</label></div>
+      <div><label><input type="checkbox" id="act-solo"> Actualizar solo cuando haya una versión nueva</label></div>
     </div>
     <div class="botones"><button class="peligro" id="salir">Cerrar programa</button></div>
-    <p class="ayuda" style="margin-top:6px">Mientras está cerrado no se imprimen las comandas. Para actualizarlo: cerrá el programa, descargá el nuevo desde la web y abrilo.</p>
+    <p class="ayuda" style="margin-top:6px">Mientras está cerrado no se imprimen las comandas. Las versiones nuevas se instalan solas (tarda unos segundos y la configuración se mantiene).</p>
     <details style="margin-top:10px"><summary>Servidor (avanzado)</summary>
       <div class="fila" style="margin-top:8px">
         <div style="grid-column: span 2"><label for="srv">Dirección de la web</label><input id="srv"></div>
@@ -203,6 +207,13 @@ function pintarVinculos(forzar) {
 
 function pintar() {
   $('pc').textContent = `PC ${estado.pc} · v${estado.version}`;
+  const act = estado.actualizacion || {}, av = $('actualizacion');
+  if (act.estado || act.disponible) {
+    av.hidden = false;
+    av.innerHTML = act.estado ? esc(act.estado) : `Hay una versión nueva: v${esc(act.disponible)}<button id="act-ya">Actualizar ahora</button>`;
+    const b = $('act-ya');
+    if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Actualizando…'; try { await api('/api/actualizar', {}); } catch (e) { b.disabled = false; b.textContent = 'Actualizar ahora'; alert(e.message); } };
+  } else av.hidden = true;
   const s = $('servidor'); s.textContent = estado.servidorListo ? 'Servidor configurado' : 'Sin servidor'; s.className = 'chip ' + (estado.servidorListo ? 'ok' : 'err');
   const imps = (estado.impresoras || []).map(n => [n, n === estado.predeterminada ? n + ' (predeterminada)' : n]);
   if (primera) {
@@ -212,6 +223,7 @@ function pintar() {
     $('cap-activa').checked = c.activa; $('cap-puerto').value = c.puerto; $('cap-red').checked = c.desdeLaRed; $('cap-corte').checked = c.agregarCorte;
     $('cap-reenviar').innerHTML = opciones(imps, c.reenviar, 'No imprimir (solo importar)');
     $('inicio').checked = estado.inicio; $('srv').value = estado.servidor;
+    $('act-solo').checked = !!(estado.actualizacion && estado.actualizacion.auto);
   }
   if (primera || !$('cap-destino').matches(':focus')) {
     $('cap-destino').innerHTML = opciones((estado.vinculos || []).map(v => [v.indice, `${v.nombre || 'Comandera'} — ${v.local || ''}`]), estado.capturaIndice, estado.vinculos?.length ? 'Elegí la comandera' : 'Vinculá una comandera primero');
@@ -279,6 +291,7 @@ $('cap-virtual').onclick = async () => {
   catch (e) { msg('msg-captura', e.message) }
 };
 $('inicio').onchange = async e => { try { await api('/api/inicio', { activo: e.target.checked }) } catch (er) { alert(er.message) } };
+$('act-solo').onchange = async e => { try { await api('/api/actualizar-solo', { activo: e.target.checked }) } catch (er) { alert(er.message) } };
 $('srv-guardar').onclick = async () => { try { await api('/api/servidor', { servidor: $('srv').value }); msg('msg-srv', 'Conectado.', true); await refrescar(); } catch (e) { msg('msg-srv', e.message) } };
 
 let firmaVistas = '';

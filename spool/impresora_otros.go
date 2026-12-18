@@ -50,3 +50,5 @@ func inicioConWindows() bool                { return inicioSimulado }
 func crearImpresoraVirtual(puerto int) error {
 	return errors.New("solo funciona en Windows")
 }
+
+func reemplazarYReiniciar(datos []byte) error { return nil }

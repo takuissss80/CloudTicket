@@ -10,3 +10,7 @@ GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H=windowsgui -s -w" -o "
 ( cd icono && [ -d node_modules ] || npm install --silent )
 node icono/poner-icono.mjs "$SALIDA" icono/cloudticket.ico "$VERSION"
 echo "Listo: public/descargas/CloudTicketImpresion.exe (v$VERSION)"
+# Versión publicada: los programas instalados la consultan y se actualizan solos
+SUMA=$(sha256sum "$SALIDA" | cut -d' ' -f1)
+printf '{"version":"%s","sha256":"%s","url":"/descargas/CloudTicketImpresion.exe"}\n' "$VERSION" "$SUMA" > ../public/descargas/version.json
+echo "Publicada: public/descargas/version.json (v$VERSION)"

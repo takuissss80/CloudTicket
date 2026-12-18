@@ -75,6 +75,7 @@ func estadoPanel() map[string]any {
 		"vinculos": vs, "captura": capCfg, "capturaEstado": ce, "ultimoTexto": ut,
 		"capturaIndice": indiceDeToken(c, c.Captura.Token),
 		"inicio":        inicioConWindows(), "eventos": ultimosEventos(),
+		"actualizacion": estadoActualizacion(),
 	}
 }
 
@@ -265,6 +266,24 @@ func iniciarPanel() (net.Listener, error) {
 		return map[string]bool{"ok": true}, err
 	})
 
+	api("/api/actualizar", func(r *http.Request) (any, error) {
+		if err := actualizarAhora(); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, nil
+	})
+	api("/api/actualizar-solo", func(r *http.Request) (any, error) {
+		var p struct {
+			Activo bool `json:"activo"`
+		}
+		if err := leer(r, &p); err != nil {
+			return nil, err
+		}
+		cfgMu.Lock()
+		cfg.NoActualizarSolo = !p.Activo
+		cfgMu.Unlock()
+		return map[string]bool{"ok": true}, guardarConfig()
+	})
 	api("/api/inicio", func(r *http.Request) (any, error) {
 		var p struct {
 			Activo bool `json:"activo"`

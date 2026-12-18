@@ -19,12 +19,22 @@ function spoolConfig(env: Record<string, string>): Plugin {
   }
 }
 
+// Identificador de cada publicación: las pantallas abiertas lo consultan para avisar que hay una versión nueva
+const BUILD = String(Date.now())
+function versionWeb(): Plugin {
+  return {
+    name: 'version-web',
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'version-web.json', source: JSON.stringify({ build: BUILD }) }) },
+  }
+}
+
 const raiz = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 // Dos webs en el mismo build: la de los locales (/) y la app del celular (/movil/)
 // `--mode demo` genera un único index.html (sin Supabase); `--mode demo-movil` lo mismo para la del celular
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), spoolConfig(loadEnv(mode, process.cwd(), 'VITE_')), ...(mode.startsWith('demo') ? [viteSingleFile()] : [])],
+  define: { __BUILD__: JSON.stringify(BUILD) },
+  plugins: [react(), tailwindcss(), spoolConfig(loadEnv(mode, process.cwd(), 'VITE_')), versionWeb(), ...(mode.startsWith('demo') ? [viteSingleFile()] : [])],
   build: mode === 'demo' ? { outDir: 'dist-demo' }
     : mode === 'demo-movil' ? { outDir: 'dist-demo-movil', rollupOptions: { input: raiz('./movil/index.html') } }
     : { rollupOptions: { input: { main: raiz('./index.html'), movil: raiz('./movil/index.html') } } },
