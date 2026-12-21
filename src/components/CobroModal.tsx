@@ -133,9 +133,9 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
                 <input id="cobro-nombre" value={p.clienteNombre} onChange={e => p.set({ clienteNombre: e.target.value })}
                   className={`${inputCls} ${faltaCliente && !p.clienteNombre.trim() ? 'border-tomate' : ''}`} autoComplete="off" />
               </Campo>
-              <Campo label="Teléfono *">
+              <Campo label="Teléfono (opcional)">
                 <input id="cobro-tel" type="tel" inputMode="tel" value={p.clienteTel} onChange={e => p.set({ clienteTel: e.target.value })}
-                  className={`${inputCls} ${faltaCliente && p.clienteTel.replace(/\D/g, '').length < 6 ? 'border-tomate' : ''}`} autoComplete="off" />
+                  className={inputCls} autoComplete="off" />
               </Campo>
             </section>
           )}
