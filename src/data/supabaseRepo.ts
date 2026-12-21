@@ -950,7 +950,8 @@ function traducirError(e: unknown): Error {
   const err = e as { message?: string; code?: string; details?: string }
   const m = err?.message ?? String(e)
   // Tabla o función que todavía no existe: falta correr una migración
-  const falta = m.match(/(?:table|function) '?public\.(\w+)/i)
+  const columna = m.match(/'(\w+)' column of '(\w+)'/i)
+  const falta = columna ? [columna[0], `${columna[2]}.${columna[1]}`] : m.match(/(?:table|function) '?public\.(\w+)/i)
   if (err?.code === 'PGRST205' || err?.code === 'PGRST202' || err?.code === 'PGRST204' || (falta && m.includes('schema cache'))) {
     return new Error(`Falta actualizar la base de datos${falta ? ` (no existe "${falta[1]}")` : ''}. Corré en Supabase → SQL Editor los archivos de supabase/migrations que todavía no corriste, en orden.`)
   }
