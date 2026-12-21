@@ -248,7 +248,7 @@ export function TomarPedido() {
                         {it.componentes.length > 0 && (
                           <ul className="mt-1 text-sm leading-snug text-gris">
                             {it.componentes.map((c, i) => (
-                              <li key={i}>{c.cantidad} {nombreConVariante(c.descripcion, c.variante)}{c.coccion ? ` (${coccionLabel(c.coccion)})` : ''}</li>
+                              <li key={i}>{c.cantidad * it.cantidad} {nombreConVariante(c.descripcion, c.variante)}{c.coccion ? ` (${coccionLabel(c.coccion)})` : ''}</li>
                             ))}
                           </ul>
                         )}

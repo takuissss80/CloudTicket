@@ -222,7 +222,7 @@ function TarjetaCocina({ c, orden, ahora, amarillo, rojo, marcando, onListo }: {
             </div>
             {i.componentes.map((comp, k) => (
               <div key={k} className="pl-6 text-xl leading-snug">
-                → <b>{comp.cantidad}</b> {nombreConVariante(comp.descripcion, comp.variante)}{comp.coccion ? <b className="text-pizarra"> · {coccionLabel(comp.coccion)}</b> : ''}
+                → <b>{comp.cantidad * i.cantidad}</b> {nombreConVariante(comp.descripcion, comp.variante)}{comp.coccion ? <b className="text-pizarra"> · {coccionLabel(comp.coccion)}</b> : ''}
               </div>
             ))}
             {i.nota && <div className="pl-6 text-xl font-bold text-tomate">* {i.nota}</div>}

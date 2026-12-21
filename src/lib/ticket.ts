@@ -135,7 +135,8 @@ export function construirTicket(c: Comanda, o: OpcionesTicket): LineaTicket[] {
     else linea(nombre, F.item, { bold: true })
     for (const comp of it.componentes) {
       const e = [comp.variante === 'mitad' ? '' : varianteLabel(comp.variante), coccionLabel(comp.coccion)].filter(Boolean).join(', ')
-      linea(`  -> ${comp.cantidad} ${nombreConVariante(comp.descripcion, comp.variante)}${e ? ` (${e})` : ''}`, F.detalle, {}, '     ')
+      // Cantidad total (3 promos con 1 pizza = 3 pizzas)
+      linea(`  -> ${comp.cantidad * it.cantidad} ${nombreConVariante(comp.descripcion, comp.variante)}${e ? ` (${e})` : ''}`, F.detalle, {}, '     ')
     }
     if (it.nota) linea(`  * ${it.nota}`, F.detalle, { bold: true }, '    ')
   }
