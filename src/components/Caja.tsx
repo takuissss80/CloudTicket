@@ -422,7 +422,9 @@ export function CajaPanel({ onClose }: { onClose: () => void }) {
 // Cierre: efectivo contado y diferencia
 // ---------------------------------------------------------------------
 function CierreCaja({ totales, onClose, onCerrada }: { totales: TotalesCaja; onClose: () => void; onCerrada: () => void }) {
-  const { caja, comandas, cerrarCaja, impresoras, imprimirCierre, sesion } = useApp()
+  const { caja, comandas, cerrarCaja, impresoras, imprimirCierre, sesion, pedidosExternos } = useApp()
+  // Pedidos de PedidosYa/Rappi/MP sin asociar: si se cierra igual, la comanda cae en la caja siguiente
+  const sinAsociar = (pedidosExternos ?? []).filter(p => p.estado === 'error')
   const ciegas = useCierreCiegas()
   const [contado, setContado] = useState('')
   const [obs, setObs] = useState('')
@@ -451,8 +453,14 @@ function CierreCaja({ totales, onClose, onCerrada }: { totales: TotalesCaja; onC
 
   return (
     <Modal titulo={`Cerrar caja ${caja.turno.toLowerCase()}`} onClose={onClose} ancho="max-w-3xl"
-      pie={<div className="flex justify-end gap-2"><Btn onClick={onClose}>Volver</Btn><Btn tono="tomate" disabled={enviando || contado.trim() === ''} onClick={cerrar}>Cerrar caja</Btn></div>}>
+      pie={<div className="flex justify-end gap-2"><Btn onClick={onClose}>Volver</Btn><Btn tono="tomate" disabled={enviando || contado.trim() === '' || sinAsociar.length > 0} onClick={cerrar}>Cerrar caja</Btn></div>}>
       <div className="space-y-4 p-5">
+        {sinAsociar.length > 0 && (
+          <div role="alert" className="rounded-xl bg-tomate-claro p-4 text-[15px] text-tomate">
+            <p className="font-bold">No se puede cerrar la caja: {sinAsociar.length === 1 ? 'hay 1 pedido' : `hay ${sinAsociar.length} pedidos`} de PedidosYa sin cargar.</p>
+            <p className="mt-1">Tocá el botón <b>PedidosYa</b> (arriba, en rojo) y asociá los productos{sinAsociar.length === 1 ? ' de ese pedido' : ' de esos pedidos'}, así se suman a esta caja. Después cerrala.</p>
+          </div>
+        )}
         {(sinCobrar.length > 0 || sinEntregar.length > 0) && (
           <div className="rounded-xl bg-muzza-claro p-4 text-[15px]">
             {sinEntregar.length > 0 && <p><b>{sinEntregar.length}</b> sin entregar: {sinEntregar.map(c => `#${c.numero}`).join(', ')}</p>}
