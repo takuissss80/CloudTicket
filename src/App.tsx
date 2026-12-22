@@ -233,7 +233,7 @@ export default function App() {
   // Tele con su enlace (/p/CODIGO): no necesita iniciar sesión
   const [codigoTele] = useState(codigoDePantalla)
   if (codigoTele) return <><PantallaPublica codigo={codigoTele} /><AvisoVersion auto /></>
-  return <><AppConSesion /><AvisoVersion /></>
+  return <AppConSesion />
 }
 
 function AppConSesion() {
