@@ -4,7 +4,7 @@ import { repo } from '../data'
 import type { Catalogo, MenuData } from '../data/repo'
 import type { Caja, Comanda, EstadoComanda, Impresora, MovimientoCaja, NuevaComanda, Pago, PedidoExterno, PrintJob, Repartidor, Sesion, Sucursal, TipoGasto } from '../types'
 import { interpretarPedido } from '../lib/pedidosya'
-import { jobsParaComanda, ticketPrueba, ticketCierre } from '../lib/ticket'
+import { jobsParaComanda, ticketPrueba, ticketCierre, ticketMovimiento } from '../lib/ticket'
 import { resolverCatalogo } from '../lib/menu'
 import { diaDelNegocio } from '../lib/dias'
 
@@ -49,7 +49,9 @@ interface AppState {
   cambiarDineroInicial(monto: number): Promise<boolean>
   cerrarCaja(dineroCierre: number, observaciones?: string): Promise<boolean>
   reabrirCaja(id: string): Promise<void>
-  agregarMovimiento(m: Pick<MovimientoCaja, 'tipo' | 'tipoGastoId' | 'concepto' | 'monto'>): Promise<boolean>
+  agregarMovimiento(m: Pick<MovimientoCaja, 'tipo' | 'tipoGastoId' | 'concepto' | 'monto'>, imprimir?: boolean): Promise<boolean>
+  /** Comprobante del movimiento en la comandera (para envolver el dinero) */
+  imprimirMovimiento(m: MovimientoCaja, caja: Caja): Promise<boolean>
   eliminarMovimiento(id: string): Promise<void>
   /** aCocina: con la pantalla de cocina activa, la deja directo en cocina (sin imprimir) */
   guardarPedido(imprimir: boolean, aCocina?: boolean): Promise<Comanda | null>
@@ -224,12 +226,26 @@ export const useApp = create<AppState>((set, get) => {
       } catch (e) { fallo(e) }
     },
 
-    async agregarMovimiento(m) {
+    async agregarMovimiento(m, imprimir) {
       const caja = get().caja
       if (!caja) return false
       try {
-        await repo.agregarMovimiento(caja.id, m)
-        set({ movimientos: await repo.listMovimientos(caja.id) })
+        const id = await repo.agregarMovimiento(caja.id, m)
+        const movimientos = await repo.listMovimientos(caja.id)
+        set({ movimientos })
+        const nuevo = movimientos.find(x => x.id === id)
+        if (imprimir && nuevo) await get().imprimirMovimiento(nuevo, caja)
+        return true
+      } catch (e) { fallo(e); return false }
+    },
+
+    async imprimirMovimiento(m, caja) {
+      try {
+        const { impresoras } = get()
+        const imp = impresoras.find(i => i.imprimeMostrador) ?? impresoras[0]
+        if (!imp) { get().avisar('Este local no tiene comanderas configuradas', 'error'); return false }
+        await repo.encolarImpresion([{ impresoraId: imp.id, tipo: 'cierre', copias: 1, contenido: ticketMovimiento(m, caja, imp.ancho, nombreLocal()) }])
+        get().avisar(`Comprobante enviado a imprimir en ${imp.nombre}`)
         return true
       } catch (e) { fallo(e); return false }
     },

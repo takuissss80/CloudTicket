@@ -194,7 +194,7 @@ export interface Repo {
   /** Historial, de la más nueva a la más vieja */
   listCajas(sucursalId: string, limit?: number): Promise<Caja[]>
   listMovimientos(cajaId: string): Promise<MovimientoCaja[]>
-  agregarMovimiento(cajaId: string, m: Pick<MovimientoCaja, 'tipo' | 'tipoGastoId' | 'concepto' | 'monto'>): Promise<void>
+  agregarMovimiento(cajaId: string, m: Pick<MovimientoCaja, 'tipo' | 'tipoGastoId' | 'concepto' | 'monto'>): Promise<string>
   eliminarMovimiento(id: string): Promise<void>
   listTiposGasto(): Promise<TipoGasto[]>
   listComandas(cajaId: string): Promise<Comanda[]>

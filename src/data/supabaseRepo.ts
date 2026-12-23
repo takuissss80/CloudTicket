@@ -677,7 +677,8 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
     async agregarMovimiento(cajaId, m) {
       if (!(m.monto > 0)) throw new Error('Poné un monto mayor a cero.')
       if (!m.concepto.trim()) throw new Error('Poné un concepto.')
-      ok(await sb.from('caja_movimientos').insert({ caja_id: cajaId, tipo: m.tipo, tipo_gasto_id: m.tipoGastoId ?? null, concepto: m.concepto.trim(), monto: m.monto }))
+      const r = ok(await sb.from('caja_movimientos').insert({ caja_id: cajaId, tipo: m.tipo, tipo_gasto_id: m.tipoGastoId ?? null, concepto: m.concepto.trim(), monto: m.monto }).select('id').single()) as Row
+      return r.id as string
     },
     async eliminarMovimiento(id) {
       const r = ok(await sb.from('caja_movimientos').delete().eq('id', id).select('id')) as Row[]

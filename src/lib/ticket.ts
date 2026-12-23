@@ -326,3 +326,37 @@ export function ticketCierre(d: DatosCierre, ancho: number): LineaTicket[] {
   L.push({ t: 'cut' })
   return L
 }
+
+// ---------------------------------------------------------------------
+// Comprobante de un movimiento de caja (ej.: egreso, para envolver el dinero)
+// ---------------------------------------------------------------------
+const NOMBRE_MOV: Record<MovimientoCaja['tipo'], string> = { egreso: 'EGRESO', gasto: 'GASTO', ingreso: 'INGRESO', sueldo: 'SUELDO' }
+/** Código corto y legible a partir del id */
+export const codigoCorto = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase()
+
+export function ticketMovimiento(m: MovimientoCaja, caja: Caja, ancho: number, nombreLocal?: string): LineaTicket[] {
+  const L: LineaTicket[] = []
+  const linea = (texto: string, size: Tam = 'normal', extra: Partial<Extract<LineaTicket, { t: 'text' }>> = {}) =>
+    partir(texto, anchoPara(ancho, size)).forEach(l => L.push(txt(l, { ...extra, ...(size !== 'normal' ? { size } : {}) })))
+  const dato = (izq: string, der: string) => dosColumnas(izq, der, ancho).forEach(l => L.push(txt(l)))
+  linea(`/// ${NOMBRE_MOV[m.tipo]} ///`, 'large', { bold: true, align: 'center' })
+  if (nombreLocal) linea(nombreLocal, 'normal', { bold: true, align: 'center' })
+  L.push({ t: 'line' })
+  dato(`Cod. ${NOMBRE_MOV[m.tipo].toLowerCase()}:`, codigoCorto(m.id))
+  dato('Cod. caja:', codigoCorto(caja.id))
+  dato('Fecha caja:', fecha(caja.abiertaAt))
+  dato('Turno:', caja.turno)
+  dato('Fecha:', fecha(m.createdAt))
+  dato('Hora:', hora(m.createdAt))
+  if (m.creadoPor) dato('Usuario:', m.creadoPor)
+  if (m.tipoGastoNombre) dato('Tipo:', m.tipoGastoNombre)
+  L.push({ t: 'line' })
+  linea(m.concepto, 'normal', { bold: true })
+  L.push({ t: 'feed', n: 1 })
+  linea(`MONTO ${money(m.monto)}`, 'large', { bold: true, align: 'center' })
+  L.push({ t: 'feed', n: 2 })
+  linea('Firma: ______________________', 'normal')
+  L.push({ t: 'feed', n: 3 })
+  L.push({ t: 'cut' })
+  return L
+}

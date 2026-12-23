@@ -114,6 +114,7 @@ export function HistorialCajas({ onClose }: { onClose: () => void }) {
 function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: { caja: Caja; esUltima: boolean; hayAbierta: boolean; onReabrir: () => void; delLocalActual: boolean }) {
   const avisar = useApp(s => s.avisar)
   const imprimirCierre = useApp(s => s.imprimirCierre)
+  const imprimirMovimiento = useApp(s => s.imprimirMovimiento)
   const hayImpresoras = useApp(s => s.impresoras.length > 0)
   const [imprimiendo, setImprimiendo] = useState(false)
   const [comandas, setComandas] = useState<Comanda[] | null>(null)
@@ -164,7 +165,7 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
       </div>
 
       {pestana === 'resumen' && <ResumenCaja caja={caja} totales={totales} comandas={comandas} />}
-      {pestana === 'movimientos' && <ListaMovimientos movimientos={movimientos} />}
+      {pestana === 'movimientos' && <ListaMovimientos movimientos={movimientos} onImprimir={delLocalActual && hayImpresoras ? m => imprimirMovimiento(m, caja) : undefined} />}
       {pestana === 'comandas' && (
         comandas.length ? (
           <ul className="divide-y divide-linea rounded-xl bg-superficie ring-1 ring-linea">

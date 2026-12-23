@@ -303,7 +303,7 @@ export function ResumenCaja({ caja, totales, comandas }: { caja: Caja; totales: 
 // ---------------------------------------------------------------------
 // Movimientos del turno: gastos, retiros, ingresos, sueldos
 // ---------------------------------------------------------------------
-export function ListaMovimientos({ movimientos, onEliminar }: { movimientos: MovimientoCaja[]; onEliminar?: (m: MovimientoCaja) => void }) {
+export function ListaMovimientos({ movimientos, onEliminar, onImprimir }: { movimientos: MovimientoCaja[]; onEliminar?: (m: MovimientoCaja) => void; onImprimir?: (m: MovimientoCaja) => void }) {
   if (!movimientos.length) return <p className="py-6 text-center text-gris">No hay movimientos en esta caja.</p>
   return (
     <ul className="divide-y divide-linea rounded-xl bg-superficie ring-1 ring-linea">
@@ -317,6 +317,8 @@ export function ListaMovimientos({ movimientos, onEliminar }: { movimientos: Mov
             </span>
             <span className="min-w-0 flex-1 truncate">{m.concepto}{m.creadoPor && <span className="text-sm text-gris"> ({m.creadoPor})</span>}</span>
             <b className="tabular-nums">{m.tipo === 'ingreso' ? '' : '−'}{money(m.monto)}</b>
+            {onImprimir && <button type="button" onClick={() => onImprimir(m)} title="Imprimir comprobante para envolver el dinero"
+              className="h-8 rounded-lg px-2 text-sm font-semibold text-pizarra ring-1 ring-linea hover:bg-harina">Imprimir</button>}
             {onEliminar && <button aria-label={`Borrar ${m.concepto}`} onClick={() => onEliminar(m)} className="size-8 rounded-full text-xl text-gris hover:bg-tomate-claro hover:text-tomate">×</button>}
           </li>
         )
@@ -326,7 +328,8 @@ export function ListaMovimientos({ movimientos, onEliminar }: { movimientos: Mov
 }
 
 function NuevoMovimiento() {
-  const { tiposGasto, agregarMovimiento } = useApp()
+  const { tiposGasto, agregarMovimiento, impresoras } = useApp()
+  const [imprimir, setImprimir] = useState(false)
   const [tipo, setTipo] = useState<TipoMovimiento>('gasto')
   const [tipoGastoId, setTipoGastoId] = useState('')
   const [concepto, setConcepto] = useState('')
@@ -336,7 +339,7 @@ function NuevoMovimiento() {
 
   const guardar = async () => {
     setEnviando(true)
-    const ok = await agregarMovimiento({ tipo, tipoGastoId: tipo === 'gasto' ? tipoGastoId || undefined : undefined, concepto, monto: numero(monto) })
+    const ok = await agregarMovimiento({ tipo, tipoGastoId: tipo === 'gasto' ? tipoGastoId || undefined : undefined, concepto, monto: numero(monto) }, imprimir && impresoras.length > 0)
     setEnviando(false)
     if (ok) { setConcepto(''); setMonto('') }
   }
@@ -362,6 +365,12 @@ function NuevoMovimiento() {
         <input aria-label="Monto" inputMode="decimal" value={monto} onChange={e => setMonto(e.target.value)} className={`${inputBase} w-32 text-right font-semibold`} placeholder="$" />
         <Btn tono="albahaca" className="h-11" disabled={enviando || !concepto.trim() || !numero(monto)}>Agregar</Btn>
       </div>
+      {impresoras.length > 0 && (
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-[15px]">
+          <input type="checkbox" className="size-5 accent-albahaca" checked={imprimir} onChange={e => setImprimir(e.target.checked)} />
+          Imprimir comprobante para envolver el dinero
+        </label>
+      )}
     </form>
   )
 }
@@ -370,7 +379,7 @@ function NuevoMovimiento() {
 // Panel de la caja abierta
 // ---------------------------------------------------------------------
 export function CajaPanel({ onClose }: { onClose: () => void }) {
-  const { caja, comandas, movimientos, eliminarMovimiento } = useApp()
+  const { caja, comandas, movimientos, eliminarMovimiento, imprimirMovimiento, impresoras } = useApp()
   const ciegas = useCierreCiegas()
   const [pestana, setPestana] = useState<'resumen' | 'movimientos'>('resumen')
   const [cerrando, setCerrando] = useState(false)
@@ -406,7 +415,7 @@ export function CajaPanel({ onClose }: { onClose: () => void }) {
           ? ciegas
             ? <p className="rounded-xl bg-harina p-6 text-center text-gris">Este local cierra la caja <b className="text-tinta">a ciegas</b>: al cerrar, contá el efectivo y ponelo sin ver lo vendido. El detalle lo ve el encargado.</p>
             : <ResumenCaja caja={caja} totales={totales} comandas={comandas} />
-          : <div className="space-y-4"><NuevoMovimiento /><ListaMovimientos movimientos={movimientos} onEliminar={setBorrar} /></div>}
+          : <div className="space-y-4"><NuevoMovimiento /><ListaMovimientos movimientos={movimientos} onEliminar={setBorrar} onImprimir={impresoras.length ? m => { if (caja) imprimirMovimiento(m, caja) } : undefined} /></div>}
       </div>
       {cerrando && <CierreCaja totales={totales} onClose={() => setCerrando(false)} onCerrada={onClose} />}
       {verHistorial && <HistorialCajas onClose={() => setVerHistorial(false)} />}

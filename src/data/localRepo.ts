@@ -943,11 +943,13 @@ export const localRepo: Repo = {
     if (!(m.monto > 0)) throw new Error('Poné un monto mayor a cero.')
     if (!m.concepto.trim()) throw new Error('Poné un concepto.')
     d.movimientos ??= []
+    const id = uid()
     d.movimientos.push({
-      ...m, concepto: m.concepto.trim(), id: uid(), cajaId, createdAt: ahora(), creadoPor: ses().usuario,
+      ...m, concepto: m.concepto.trim(), id, cajaId, createdAt: ahora(), creadoPor: ses().usuario,
       tipoGastoNombre: TIPOS_GASTO_DEMO.find(t => t.id === m.tipoGastoId)?.nombre,
     })
     guardar()
+    return id
   },
 
   async eliminarMovimiento(id) {
