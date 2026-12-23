@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Comanda, Ingrediente, IngresoMercaderia, MovimientoReporte, Producto, Categoria, StockItem, StockMovimiento } from '../types'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Sucursal, Comanda, Ingrediente, IngresoMercaderia, MovimientoReporte, Producto, Categoria, StockItem, StockMovimiento } from '../types'
 import { FORMAS_PAGO } from '../types'
 import { repo } from '../data'
 import { mensajeError, useApp } from '../store/app'
@@ -41,15 +41,18 @@ export function Reportes({ onClose }: { onClose: () => void }) {
   const { sesion, sucursales, sucursalId } = useApp()
   const esAdmin = sesion?.rol === 'admin'
   const [tab, setTab] = useState<Tab>('ventas')
-  const [local, setLocal] = useState<string>(esAdmin ? 'todos' : sesion?.sucursalId ?? sucursalId ?? '')
+  // 'todos' o los locales elegidos (uno o varios)
+  const [elegidos, setElegidos] = useState<'todos' | string[]>(esAdmin ? 'todos' : [sesion?.sucursalId ?? sucursalId ?? ''])
   const hoy = useMemo(() => new Date(), [])
   const [periodo, setPeriodo] = useState<Periodo>(PERIODOS_RAPIDOS[3].calc(hoy))
   const [datos, setDatos] = useState<Datos | null>(null)
   const [error, setError] = useState('')
 
-  const locales = useMemo(() => (local === 'todos' ? sucursales.map(s => s.id) : [local]).filter(Boolean), [local, sucursales])
+  const locales = useMemo(() => (elegidos === 'todos' ? sucursales.map(s => s.id) : sucursales.map(s => s.id).filter(id => elegidos.includes(id))).filter(Boolean), [elegidos, sucursales])
   const nombreLocal = (id: string) => sucursales.find(s => s.id === id)?.nombre ?? ''
   const variosLocales = locales.length > 1
+  const etiquetaLocales = elegidos === 'todos' || (sucursales.length > 1 && locales.length === sucursales.length) ? 'Todos los locales'
+    : locales.length <= 2 ? locales.map(nombreLocal).join(' y ') : `${locales.length} locales`
 
   useEffect(() => {
     let vivo = true
@@ -84,7 +87,7 @@ export function Reportes({ onClose }: { onClose: () => void }) {
     return () => { vivo = false }
   }, [tab, locales, periodo])
 
-  const titulo = `${TABS.find(t => t.key === tab)?.label} ${local === 'todos' ? 'todos los locales' : nombreLocal(local)} ${periodo.desde} a ${periodo.hasta}`
+  const titulo = `${TABS.find(t => t.key === tab)?.label} ${etiquetaLocales.toLowerCase() === 'todos los locales' ? 'todos los locales' : locales.map(nombreLocal).join(' ')} ${periodo.desde} a ${periodo.hasta}`
   const archivo = titulo.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')
 
   return (
@@ -103,11 +106,8 @@ export function Reportes({ onClose }: { onClose: () => void }) {
       <div className="border-b border-linea bg-papel">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
           {esAdmin && sucursales.length > 0 ? (
-            <select aria-label="Local" value={local} onChange={e => setLocal(e.target.value)} className={`${inputBase} h-10 w-52`}>
-              {sucursales.length > 1 && <option value="todos">Todos los locales</option>}
-              {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-            </select>
-          ) : <span className="font-cond text-xl font-bold">{nombreLocal(local)}</span>}
+            <SelectorLocales sucursales={sucursales} elegidos={elegidos} etiqueta={etiquetaLocales} onChange={setElegidos} />
+          ) : <span className="font-cond text-xl font-bold">{locales.map(nombreLocal).join(', ')}</span>}
           {(
             <>
               <div className="flex flex-wrap gap-1">
@@ -507,3 +507,55 @@ function RepStock({ d, archivo, locales, nombreLocal }: { d: Datos; archivo: str
   )
 }
 
+
+/** Elegir todos los locales, uno o varios (casillas) */
+function SelectorLocales({ sucursales, elegidos, etiqueta, onChange }: {
+  sucursales: Sucursal[]; elegidos: 'todos' | string[]; etiqueta: string; onChange: (v: 'todos' | string[]) => void
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false) }
+    document.addEventListener('mousedown', fuera); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', esc) }
+  }, [abierto])
+  const marcado = (id: string) => elegidos === 'todos' || elegidos.includes(id)
+  const alternar = (id: string) => {
+    const actuales = elegidos === 'todos' ? sucursales.map(s => s.id) : elegidos
+    const nuevos = actuales.includes(id) ? actuales.filter(x => x !== id) : [...actuales, id]
+    if (!nuevos.length) return // siempre queda al menos uno
+    onChange(nuevos.length === sucursales.length ? 'todos' : nuevos)
+  }
+  const solo = (id: string) => { onChange([id]); setAbierto(false) }
+  return (
+    <div ref={caja} className="relative">
+      <button type="button" aria-haspopup="true" aria-expanded={abierto} onClick={() => setAbierto(a => !a)}
+        className={`${inputBase} flex h-10 w-56 items-center justify-between gap-2 text-left`}>
+        <span className="truncate">{etiqueta}</span><span aria-hidden className="text-gris">▾</span>
+      </button>
+      {abierto && (
+        <div className="absolute left-0 top-11 z-40 w-72 rounded-xl bg-superficie p-2 shadow-xl ring-1 ring-linea">
+          {sucursales.length > 1 && (
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 font-semibold hover:bg-harina">
+              <input type="checkbox" className="size-5 accent-albahaca" checked={elegidos === 'todos'}
+                onChange={() => onChange(elegidos === 'todos' ? [sucursales[0].id] : 'todos')} />
+              Todos los locales
+            </label>
+          )}
+          <div className="my-1 border-t border-linea" />
+          {sucursales.map(s => (
+            <div key={s.id} className="group flex items-center rounded-lg hover:bg-harina">
+              <label className="flex flex-1 cursor-pointer items-center gap-3 px-2 py-2">
+                <input type="checkbox" className="size-5 accent-albahaca" checked={marcado(s.id)} onChange={() => alternar(s.id)} />
+                <span className="truncate">{s.nombre}</span>
+              </label>
+              <button type="button" onClick={() => solo(s.id)} className="mr-1 rounded px-2 py-1 text-sm font-semibold text-pizarra opacity-0 hover:underline group-hover:opacity-100 focus:opacity-100">Solo este</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
