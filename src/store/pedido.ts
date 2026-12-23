@@ -22,6 +22,8 @@ export interface PedidoState {
   adicional: number
   adicionalTipo: TipoValor
   cupon?: CuponAplicado
+  /** % de recargo por crédito puesto a mano por un encargado (sin valor: el del local) */
+  recargoCreditoPorc?: number
   observaciones: string
   horaEntrega: string
   pagos: Pago[]
@@ -60,6 +62,7 @@ const vacio = {
   adicional: 0,
   adicionalTipo: 'monto' as TipoValor,
   cupon: undefined as CuponAplicado | undefined,
+  recargoCreditoPorc: undefined as number | undefined,
   observaciones: '',
   horaEntrega: '',
   pagos: [] as Pago[],
@@ -95,6 +98,8 @@ export const usePedido = create<PedidoState>((set) => ({
     // Al editar se conserva lo que ya se descontó, en pesos
     descuento: Math.max(0, c.descuento - (c.descuentoCupon || 0)),
     adicional: c.adicional,
+    // El recargo ya cobrado se mantiene con su %
+    recargoCreditoPorc: c.recargoCredito ? c.recargoCreditoPorc : undefined,
     cupon: c.cuponId ? { id: c.cuponId, codigo: c.cuponCodigo ?? '', tipo: 'monto', valor: c.descuentoCupon || 0 } : undefined,
     observaciones: c.observaciones ?? '',
     horaEntrega: c.horaEntrega ?? '',
@@ -138,7 +143,7 @@ export const usePedido = create<PedidoState>((set) => ({
 export const subtotalItems = (items: ItemComanda[]) =>
   items.reduce((s, i) => s + i.precioUnit * i.cantidad, 0)
 
-type Recargo = Pick<Sucursal, 'recargoDelivery' | 'recargoDeliveryTipo'> | undefined
+type Recargo = (Pick<Sucursal, 'recargoDelivery' | 'recargoDeliveryTipo'> & { recargoCredito?: number }) | undefined
 
 /**
  * Envío de delivery: si se cargó a mano, ese; si alguna promo lo incluye, 0;
@@ -162,8 +167,17 @@ export function totales(p: PedidoState, zonas: Zona[], productos: Producto[], re
   const descCupon = descuentoCupon(p.cupon, subtotal)
   const descManual = Math.min(montoDe(p.descuentoTipo, p.descuento || 0, subtotal), Math.max(0, subtotal + envio + adicional - descCupon))
   const descuento = descCupon + descManual
-  const total = Math.max(0, subtotal + envio + adicional - descuento)
-  return { subtotal, envio, adicional, descuentoCupon: descCupon, descuentoManual: descManual, descuento, total }
+  const base = Math.max(0, subtotal + envio + adicional - descuento)
+  // Tarjeta de crédito: el % se suma sobre la parte que se paga con crédito
+  // (lo que no cubren los otros pagos). Sin pago con crédito no hay recargo.
+  const recargoCreditoPorc = p.recargoCreditoPorc ?? recargo?.recargoCredito ?? 0
+  let recargoCredito = 0
+  if (recargoCreditoPorc > 0 && p.pagos.some(x => x.forma === 'credito')) {
+    const otros = p.pagos.filter(x => x.forma !== 'credito').reduce((s, x) => s + (x.monto || 0), 0)
+    recargoCredito = Math.round(Math.max(0, base - otros) * recargoCreditoPorc / 100)
+  }
+  const total = base + recargoCredito
+  return { subtotal, envio, adicional, descuentoCupon: descCupon, descuentoManual: descManual, descuento, recargoCredito, recargoCreditoPorc, total }
 }
 
 /** Arma el renglón de un producto simple */

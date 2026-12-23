@@ -146,12 +146,13 @@ export function construirTicket(c: Comanda, o: OpcionesTicket): LineaTicket[] {
   // ---- Totales
   if (precios) {
     const fila = (a: string, b: number) => dos(a, b < 0 ? `-${money(-b)}` : money(b), 'normal')
-    if (c.costoEnvio || c.descuento || c.adicional) fila('Subtotal', c.subtotal)
+    if (c.costoEnvio || c.descuento || c.adicional || c.recargoCredito) fila('Subtotal', c.subtotal)
     if (c.costoEnvio) fila('Envio', c.costoEnvio)
     if (c.adicional) fila('Adicional', c.adicional)
     const descCupon = c.descuentoCupon || 0
     if (c.descuento - descCupon > 0.009) fila('Descuento', -(c.descuento - descCupon))
     if (descCupon > 0.009) fila(`Cupon ${c.cuponCodigo ?? ''}`.trim(), -descCupon)
+    if (c.recargoCredito) fila(`Recargo credito${c.recargoCreditoPorc ? ` ${c.recargoCreditoPorc}%` : ''}`, c.recargoCredito)
     dos('TOTAL', money(c.total), F.total, { bold: true })
 
     if (c.pagos.length) {

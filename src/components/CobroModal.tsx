@@ -56,6 +56,18 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Pago dividido con crédito: el pago con crédito es lo que falta + su recargo
+  const otrosPagos = p.pagos.filter(x => x.forma !== 'credito').reduce((s, x) => s + (x.monto || 0), 0)
+  const pagosCredito = p.pagos.filter(x => x.forma === 'credito').length
+  useEffect(() => {
+    if (pagosCredito !== 1) return
+    const i = p.pagos.findIndex(x => x.forma === 'credito')
+    const objetivo = Math.max(0, total - otrosPagos)
+    if (Math.abs(p.pagos[i].monto - objetivo) > 0.009) p.setPago(i, { monto: objetivo })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total, otrosPagos, pagosCredito, p.pagos.length])
+  const hayCredito = pagosCredito > 0
+
   const envioIncluido = p.items.some(i => catalogo.productos.find(x => x.id === i.productoId)?.incluyeEnvio)
   const pagado = p.pagos.reduce((s, x) => s + (x.monto || 0), 0)
   const vuelto = pagado - total
@@ -66,6 +78,7 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
       tipo: p.tipo, estado: 'pendiente', clienteNombre: p.clienteNombre || undefined, clienteTel: p.clienteTel || undefined,
       direccion: p.direccion || undefined, entreCalles: p.entreCalles || undefined, zonaId: p.zonaId,
       costoEnvio: envio, subtotal, descuento: t.descuento, adicional: t.adicional, total,
+      recargoCredito: t.recargoCredito, recargoCreditoPorc: t.recargoCreditoPorc,
       cuponId: p.cupon?.id, cuponCodigo: p.cupon?.codigo, descuentoCupon: t.descuentoCupon,
       observaciones: p.observaciones || undefined, horaEntrega: p.horaEntrega || undefined,
       cobrada: p.cobrada, pagos: p.pagos.filter(x => x.monto > 0), items: p.items,
@@ -76,7 +89,7 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
       formato: impresoras[0]?.formato, mostrarPrecios: impresoras[0]?.mostrarPrecios,
       zonas: catalogo.zonas, nombreLocal: sucursal,
     })
-  }, [p, envio, subtotal, total, t.descuento, t.adicional, t.descuentoCupon, comandas, impresoras, catalogo.zonas, sucursal])
+  }, [p, envio, subtotal, total, t.descuento, t.adicional, t.descuentoCupon, t.recargoCredito, t.recargoCreditoPorc, comandas, impresoras, catalogo.zonas, sucursal])
 
   const cocina = useCocinaActiva()
   // Con pantalla de cocina, un pedido nuevo (o uno sin pasar) va a cocina en vez de imprimirse
@@ -220,6 +233,24 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
+            {hayCredito && (puedeDescontar || t.recargoCreditoPorc > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-harina px-3 py-2 text-[15px]">
+                <span className="font-semibold">Recargo tarjeta de crédito</span>
+                {puedeDescontar ? (
+                  <span className="flex items-center gap-1">
+                    <input aria-label="Recargo por crédito (%)" inputMode="decimal" value={t.recargoCreditoPorc || ''} placeholder="0"
+                      onChange={e => p.set({ recargoCreditoPorc: Math.min(100, numero(e.target.value)) })}
+                      className={`${inputBase} h-9 w-20 text-right font-semibold`} />%
+                    {p.recargoCreditoPorc != null && local && p.recargoCreditoPorc !== (local.recargoCredito || 0) && (
+                      <button type="button" className="ml-1 text-sm font-semibold text-pizarra hover:underline" onClick={() => p.set({ recargoCreditoPorc: undefined })}>
+                        Volver al {local.recargoCredito || 0}% del local
+                      </button>
+                    )}
+                  </span>
+                ) : <span>{t.recargoCreditoPorc}%</span>}
+                <b className="ml-auto font-cond text-xl tabular-nums">+{money(t.recargoCredito)}</b>
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <Btn tono="fantasma" onClick={() => p.agregarPago('mercado_pago', Math.max(0, total - pagado))}>+ Dividir pago</Btn>
               <span className="ml-auto text-[15px]">
@@ -241,6 +272,7 @@ export function CobroModal({ onClose }: { onClose: () => void }) {
             {t.adicional > 0 && <div className="flex justify-between"><span>Adicional{p.adicionalTipo === 'porc' ? ` (${p.adicional}%)` : ''}</span><span className="tabular-nums">{money(t.adicional)}</span></div>}
             {t.descuentoManual > 0 && <div className="flex justify-between text-albahaca"><span>Descuento{p.descuentoTipo === 'porc' ? ` (${p.descuento}%)` : ''}</span><span className="tabular-nums">−{money(t.descuentoManual)}</span></div>}
             {t.descuentoCupon > 0 && <div className="flex justify-between text-albahaca"><span>Cupón {p.cupon?.codigo}</span><span className="tabular-nums">−{money(t.descuentoCupon)}</span></div>}
+            {t.recargoCredito > 0 && <div className="flex justify-between"><span>Recargo tarjeta de crédito ({t.recargoCreditoPorc}%)</span><span className="tabular-nums">{money(t.recargoCredito)}</span></div>}
             <div className="mt-1 flex justify-between border-t border-linea pt-1 font-bold"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
           </section>
         </div>

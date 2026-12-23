@@ -108,6 +108,8 @@ export interface Repo {
   avisoPedidosYa(sucursalId: string): Promise<{ at: string; texto?: string } | null>
   /** Hora de la base, para corregir el reloj de la PC */
   horaServidor(): Promise<string>
+  /** % de recargo por tarjeta de crédito del local (admin o encargado) */
+  setRecargoCredito(sucursalId: string, porc: number): Promise<void>
   actualizarSucursal(id: string, data: Partial<Pick<Sucursal, 'nombre' | 'activa' | 'recargoDelivery' | 'recargoDeliveryTipo' | 'cierreCiegas' | 'turnos'>>): Promise<void>
 
   // ---- Cupones (admin crea; cualquiera valida un código)

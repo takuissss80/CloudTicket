@@ -31,6 +31,7 @@ const mapCaja = (r: Row): Caja => ({
 const mapSucursal = (r: Row): Sucursal => ({
   id: r.id, nombre: r.nombre, esPrincipal: r.es_principal, activa: r.activa,
   recargoDelivery: num(r.recargo_delivery), recargoDeliveryTipo: r.recargo_delivery_tipo ?? 'monto',
+  recargoCredito: num(r.recargo_credito),
   cocinaActiva: !!r.cocina_activa, cocinaAmarillo: r.cocina_amarillo ?? 7, cocinaRojo: r.cocina_rojo ?? 15,
   vence: opt(r.vence),
   // Sin la migración 0020 no hay plan por local: se toma como PRO
@@ -103,6 +104,7 @@ function mapComanda(r: Row): Comanda {
     direccion: opt(r.direccion), entreCalles: opt(r.entre_calles), zonaId: opt(r.zona_id),
     costoEnvio: num(r.costo_envio), subtotal: num(r.subtotal), descuento: num(r.descuento),
     adicional: num(r.adicional), total: num(r.total), observaciones: opt(r.observaciones),
+    recargoCredito: num(r.recargo_credito), recargoCreditoPorc: num(r.recargo_credito_porc),
     cuponId: opt(r.cupon_id), cuponCodigo: opt(r.cupon_codigo), descuentoCupon: num(r.descuento_cupon),
     canal: r.canal ?? 'propio', externoId: opt(r.externo_id),
     horaEntrega: opt(r.hora_entrega), cobrada: r.cobrada, createdAt: r.created_at, updatedAt: r.updated_at,
@@ -127,6 +129,8 @@ const comandaRow = (d: NuevaComanda) => ({
   adicional: d.adicional, total: d.total, observaciones: d.observaciones ?? null,
   hora_entrega: d.horaEntrega ?? null, cobrada: d.cobrada,
   cupon_id: d.cuponId ?? null, descuento_cupon: d.descuentoCupon || 0,
+  // Solo si hay: así funciona aunque falte la migración 0045
+  ...(d.recargoCredito !== undefined ? { recargo_credito: d.recargoCredito, recargo_credito_porc: d.recargoCreditoPorc ?? 0 } : {}),
 })
 
 const SELECT_COMANDA = '*, comanda_items(*), pagos(*), repartidores(nombre)'
@@ -321,6 +325,11 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       const r = await sb.from('avisos_py').select('ultimo_at, texto').eq('sucursal_id', sucursalId).maybeSingle()
       if (r.error || !r.data) return null
       return { at: r.data.ultimo_at as string, texto: (r.data.texto as string | null) ?? undefined }
+    },
+    async setRecargoCredito(sucursalId, porc) {
+      const r = await sb.rpc('set_recargo_credito', { p_sucursal: sucursalId, p_porc: porc })
+      if (r.error && /set_recargo_credito/.test(r.error.message)) throw new Error('Falta correr la migración 0045 en Supabase')
+      ok(r)
     },
     async actualizarSucursal(id, data) {
       const row: Row = {}

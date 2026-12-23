@@ -124,7 +124,7 @@ export function TomarPedido() {
                 placeholder="Nombre *" aria-label="Nombre del cliente" required
                 className="h-10 w-48 rounded-lg border-0 bg-superficie px-3 text-[16px] text-tinta outline-none placeholder:text-gris" />
               <input id="mostrador-tel" type="tel" inputMode="tel" value={p.clienteTel} onChange={e => p.set({ clienteTel: e.target.value })}
-                placeholder="Teléfono *" aria-label="Teléfono del cliente" required
+                placeholder="Teléfono (opcional)" aria-label="Teléfono del cliente"
                 className="h-10 w-40 rounded-lg border-0 bg-superficie px-3 text-[16px] text-tinta outline-none placeholder:text-gris" />
             </div>
           ) : (

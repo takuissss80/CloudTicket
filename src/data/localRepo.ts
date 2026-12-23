@@ -94,8 +94,8 @@ function guardar(tabla: 'comandas' | 'print_jobs' | 'menu' | 'externos' = 'coman
 }
 
 function baseVacia(): DB {
-  const principal: Sucursal = { id: uid(), nombre: 'Napoles Principal', esPrincipal: true, activa: true, recargoDelivery: 1500, recargoDeliveryTipo: 'monto', cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan: 'pro', cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [] }
-  const benavidez: Sucursal = { id: uid(), nombre: 'Napoles Benavidez', esPrincipal: false, activa: true, recargoDelivery: 10, recargoDeliveryTipo: 'porc', cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan: 'pro', cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [] }
+  const principal: Sucursal = { id: uid(), nombre: 'Napoles Principal', esPrincipal: true, activa: true, recargoDelivery: 1500, recargoDeliveryTipo: 'monto', recargoCredito: 10, cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan: 'pro', cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [] }
+  const benavidez: Sucursal = { id: uid(), nombre: 'Napoles Benavidez', esPrincipal: false, activa: true, recargoDelivery: 10, recargoDeliveryTipo: 'porc', recargoCredito: 0, cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan: 'pro', cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [] }
   return {
     cuenta: { id: uid(), nombre: 'Napoles' },
     sucursales: [principal, benavidez],
@@ -285,7 +285,7 @@ export const localRepo: Repo = {
   async listSucursales() {
     const s = ses()
     return pausa(clon(db().sucursales.filter(x => s.rol === 'admin' || s.rol === 'general' || x.id === s.sucursalId)
-      .map(x => ({ ...x, recargoDelivery: x.recargoDelivery ?? 0, recargoDeliveryTipo: x.recargoDeliveryTipo ?? 'monto', cocinaActiva: !!x.cocinaActiva, cocinaAmarillo: x.cocinaAmarillo ?? 7, cocinaRojo: x.cocinaRojo ?? 15, plan: x.plan ?? 'pro', cierreCiegas: !!x.cierreCiegas, turnos: normalizarTurnos(x.turnos), pantallaOrientacion: x.pantallaOrientacion ?? 'horizontal', pantallaVideos: x.pantallaVideos ?? [] }))))
+      .map(x => ({ ...x, recargoCredito: x.recargoCredito ?? 0, recargoDelivery: x.recargoDelivery ?? 0, recargoDeliveryTipo: x.recargoDeliveryTipo ?? 'monto', cocinaActiva: !!x.cocinaActiva, cocinaAmarillo: x.cocinaAmarillo ?? 7, cocinaRojo: x.cocinaRojo ?? 15, plan: x.plan ?? 'pro', cierreCiegas: !!x.cierreCiegas, turnos: normalizarTurnos(x.turnos), pantallaOrientacion: x.pantallaOrientacion ?? 'horizontal', pantallaVideos: x.pantallaVideos ?? [] }))))
   },
 
   async listCupones() {
@@ -454,6 +454,12 @@ export const localRepo: Repo = {
     try { const at = localStorage.getItem('demo-aviso-py'); return at ? { at, texto: 'Atención: tenés el pedido 1 de PedidosYa sin confirmar' } : null } catch { return null }
   },
 
+  async setRecargoCredito(sucursalId, porc) {
+    if (!ses().puedeDescontar) throw new Error('Solo el administrador o un encargado pueden cambiar el recargo')
+    const s = db().sucursales.find(x => x.id === sucursalId)
+    if (s) s.recargoCredito = Math.min(100, Math.max(0, porc))
+    guardar('menu')
+  },
   async actualizarSucursal(id, data) {
     soloAdmin()
     const s = db().sucursales.find(x => x.id === id)
@@ -538,7 +544,7 @@ export const localRepo: Repo = {
     soloSuper()
     if (!nombre.trim()) throw new Error('Poné el nombre del local')
     const d = db()
-    const suc: Sucursal = { id: uid(), nombre: nombre.trim(), esPrincipal: false, activa: true, recargoDelivery: 0, recargoDeliveryTipo: 'monto', cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan, cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [], vence: vence || undefined }
+    const suc: Sucursal = { id: uid(), nombre: nombre.trim(), esPrincipal: false, activa: true, recargoDelivery: 0, recargoDeliveryTipo: 'monto', recargoCredito: 0, cocinaActiva: false, cocinaAmarillo: 7, cocinaRojo: 15, plan, cierreCiegas: false, turnos: TURNOS_DEFECTO, pantallaOrientacion: 'horizontal', pantallaVideos: [], vence: vence || undefined }
     d.sucursales.push(suc)
     d.impresoras.push({ id: uid(), sucursalId: suc.id, nombre: 'Cocina', imprimeMostrador: true, imprimeDelivery: true, copias: 1, ancho: 48 })
     guardar('menu')

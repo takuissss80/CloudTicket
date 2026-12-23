@@ -253,6 +253,9 @@ export const useApp = create<AppState>((set, get) => {
       if (!sesion?.puedeDescontar && !p.editandoId && (p.descuento > 0 || p.adicional > 0)) {
         get().avisar('Solo el administrador o un encargado pueden aplicar descuentos o adicionales', 'error'); return null
       }
+      if (!sesion?.puedeDescontar && p.recargoCreditoPorc != null && !p.editandoId) {
+        get().avisar('Solo el administrador o un encargado pueden cambiar el recargo por crédito', 'error'); return null
+      }
       const t = totales(p, catalogo.zonas, catalogo.productos, sucursales.find(s => s.id === sucursalId))
       const { subtotal, envio, total } = t
       const data: NuevaComanda = {
@@ -267,6 +270,9 @@ export const useApp = create<AppState>((set, get) => {
         subtotal,
         descuento: t.descuento,
         adicional: t.adicional,
+        // Se manda si hay recargo o si la comanda editada lo tenía (para poder sacarlo)
+        recargoCredito: t.recargoCredito || get().comandas.find(x => x.id === p.editandoId)?.recargoCredito ? t.recargoCredito : undefined,
+        recargoCreditoPorc: t.recargoCredito ? t.recargoCreditoPorc : 0,
         cuponId: p.cupon?.id,
         cuponCodigo: p.cupon?.codigo,
         descuentoCupon: t.descuentoCupon,

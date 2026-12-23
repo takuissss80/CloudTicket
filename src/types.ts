@@ -2,7 +2,7 @@ export type Variante = 'entera' | 'mitad' | 'unica'
 export type Coccion = 'horno' | 'frita'
 export type TipoComanda = 'mostrador' | 'delivery'
 export type EstadoComanda = 'pendiente' | 'en_preparacion' | 'listo' | 'en_camino' | 'entregado' | 'anulada'
-export type FormaPago = 'efectivo' | 'mercado_pago' | 'tarjeta' | 'transferencia' | 'pedidosya' | 'rappi'
+export type FormaPago = 'efectivo' | 'mercado_pago' | 'tarjeta' | 'credito' | 'transferencia' | 'pedidosya' | 'rappi'
 
 /** Por dónde entró el pedido */
 /** propio: cargado en el local. pedidosya / mercadopago: entró por el gestor de pedidos de esa app */
@@ -44,6 +44,8 @@ export interface Sucursal {
   /** Recargo automático a los pedidos de delivery */
   recargoDelivery: number
   recargoDeliveryTipo: TipoValor
+  /** % que se suma a lo que se paga con tarjeta de crédito (0 = sin recargo) */
+  recargoCredito: number
   /** Pantalla de cocina: los pedidos pasan por cocina antes de entregarse */
   cocinaActiva: boolean
   /** Minutos en cocina para ponerse amarillo y rojo */
@@ -341,6 +343,9 @@ export interface Comanda {
   /** Descuento total (manual + cupón) */
   descuento: number
   adicional: number
+  /** Recargo por pagar con tarjeta de crédito (en pesos, incluido en total) y su % */
+  recargoCredito?: number
+  recargoCreditoPorc?: number
   total: number
   /** Por dónde entró (propio o PedidosYa) y el número de pedido externo */
   canal?: CanalVenta
@@ -438,6 +443,7 @@ export const FORMAS_PAGO: { key: FormaPago; label: string }[] = [
   { key: 'efectivo', label: 'Efectivo' },
   { key: 'mercado_pago', label: 'Mercado Pago' },
   { key: 'tarjeta', label: 'Tarjeta' },
+  { key: 'credito', label: 'Crédito' },
   { key: 'transferencia', label: 'Transferencia' },
   { key: 'pedidosya', label: 'PedidosYa (online)' },
   { key: 'rappi', label: 'Rappi (online)' },
