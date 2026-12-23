@@ -173,12 +173,12 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
   }
 
   /** Trae todas las filas de a 1000 (límite de Supabase por consulta) */
-  async function todas<T = Row>(armar: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  async function todas<T = Row>(armar: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>, pagina = 1000): Promise<T[]> {
     const out: T[] = []
-    for (let i = 0; ; i += 1000) {
-      const r = ok(await armar(i, i + 999)) as T[]
+    for (let i = 0; ; i += pagina) {
+      const r = ok(await armar(i, i + pagina - 1)) as T[]
       out.push(...r)
-      if (r.length < 1000 || out.length >= 50000) return out
+      if (r.length < pagina || out.length >= 50000) return out
     }
   }
 
@@ -750,9 +750,10 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
 
     // ---- Reportes
     async reporteComandas(sucursalIds, desde, hasta) {
-      const r = await todas((a, b) => sb.from('comandas').select(SELECT_COMANDA).in('sucursal_id', sucursalIds)
-        .gte('created_at', desde).lt('created_at', hasta).order('created_at').range(a, b))
-      return r.map(mapComanda)
+      // Un local por consulta y de a 300: con todos los locales juntos la base se cortaba por tiempo
+      const porLocal = await Promise.all(sucursalIds.map(id => todas((a, b) => sb.from('comandas').select(SELECT_COMANDA).eq('sucursal_id', id)
+        .gte('created_at', desde).lt('created_at', hasta).order('created_at').range(a, b), 300)))
+      return porLocal.flat().sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).map(mapComanda)
     },
     async reporteMovimientosCaja(sucursalIds, desde, hasta) {
       const r = await todas((a, b) => sb.from('caja_movimientos').select('*, tipos_gasto(nombre), cajas!inner(sucursal_id, turno, abierta_at)')
