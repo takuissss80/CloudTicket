@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	version            = "1.8.0"
+	version            = "1.8.1"
 	servidorPorDefecto = "https://www.cloudticket.com.ar"
 	// Datos públicos de conexión (los mismos que publica la web en /spool-config.json).
 	// Se usan si no se puede bajar la configuración: en algunas redes la web no responde al programa.

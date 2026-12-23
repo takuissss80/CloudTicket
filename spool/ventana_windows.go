@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/jchv/go-webview2"
@@ -23,11 +25,61 @@ var (
 
 	procMostrarVentana    = user32.NewProc("ShowWindow")
 	procSetWindowPos      = user32.NewProc("SetWindowPos")
+	procRegGetValueW      = syscall.NewLazyDLL("advapi32.dll").NewProc("RegGetValueW")
 	procSystemParamsInfoW = user32.NewProc("SystemParametersInfoW")
 )
 
 // abrirVentanaPanel abre (o trae al frente) la ventana del panel. Devuelve false si no se pudo.
+// webview2Instalado: busca el componente WebView2 de Microsoft. En Windows modificados
+// (ej. MiniOS) no viene, y crear la ventana dejaba un cuadro blanco colgado.
+func webview2Instalado() bool {
+	const clave = `\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	lugares := []struct {
+		raiz uintptr
+		ruta string
+	}{
+		{0x80000002, `SOFTWARE\WOW6432Node` + clave}, // HKLM 64 bits
+		{0x80000002, `SOFTWARE` + clave},
+		{0x80000001, `Software` + clave}, // HKCU (instalado por usuario)
+	}
+	for _, l := range lugares {
+		buf := make([]uint16, 64)
+		tam := uint32(len(buf) * 2)
+		ruta, _ := syscall.UTF16PtrFromString(l.ruta)
+		valor, _ := syscall.UTF16PtrFromString("pv")
+		r, _, _ := procRegGetValueW.Call(l.raiz, uintptr(unsafe.Pointer(ruta)), uintptr(unsafe.Pointer(valor)),
+			0x00000002 /*RRF_RT_REG_SZ*/, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&tam)))
+		if r == 0 {
+			if v := syscall.UTF16ToString(buf); v != "" && v != "0.0.0.0" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func sinVentanaPropia(motivo string) {
+	cfgMu.Lock()
+	ya := cfg.SinVentanaPropia
+	cfg.SinVentanaPropia = true
+	_ = guardarConfig()
+	cfgMu.Unlock()
+	if !ya {
+		registrar("info", "Panel en Chrome/Edge: %s", motivo)
+	}
+}
+
 func abrirVentanaPanel(url string) bool {
+	cfgMu.Lock()
+	saltar := cfg.SinVentanaPropia
+	cfgMu.Unlock()
+	if saltar {
+		return false
+	}
+	if !webview2Instalado() {
+		sinVentanaPropia("esta PC no tiene WebView2")
+		return false
+	}
 	ventanaMu.Lock()
 	if ventanaAbierta {
 		h := ventanaHWND
@@ -62,6 +114,7 @@ func abrirVentanaPanel(url string) bool {
 			ventanaMu.Lock()
 			ventanaAbierta = false
 			ventanaMu.Unlock()
+			sinVentanaPropia("no se pudo crear la ventana WebView2")
 			listo <- false
 			return
 		}
@@ -77,7 +130,14 @@ func abrirVentanaPanel(url string) bool {
 		ventanaAbierta, ventanaHWND = false, 0
 		ventanaMu.Unlock()
 	}()
-	return <-listo
+	select {
+	case ok := <-listo:
+		return ok
+	case <-time.After(20 * time.Second):
+		// Se colgó creando la ventana: se abre en Chrome/Edge y la próxima vez se va directo
+		sinVentanaPropia("la ventana WebView2 no respondió")
+		return false
+	}
 }
 
 // lugarVentana centra la ventana dentro del área útil de la pantalla (sin la barra de tareas),

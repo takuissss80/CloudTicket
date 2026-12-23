@@ -40,6 +40,8 @@ type Config struct {
 	InicioDecidido bool `json:"inicioDecidido,omitempty"`
 	// NoActualizarSolo: no instalar solo las versiones nuevas (por defecto se actualiza solo)
 	NoActualizarSolo bool `json:"noActualizarSolo,omitempty"`
+	// SinVentanaPropia: la ventana WebView2 falló o se colgó en esta PC: se usa Chrome/Edge directo
+	SinVentanaPropia bool `json:"sinVentanaPropia,omitempty"`
 	PrimeraVez       bool `json:"-"`
 }
 
