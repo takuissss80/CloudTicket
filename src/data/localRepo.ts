@@ -1071,7 +1071,7 @@ export const localRepo: Repo = {
 
   async ajustarStock(sucursalId, ingredienteId, tipo, cantidad, motivo) {
     puedeLocal(sucursalId)
-    if (!ses().puedeDescontar) throw new Error('Solo el administrador o un encargado pueden ajustar el stock')
+    if (tipo === 'ajuste' && !ses().puedeDescontar) throw new Error('Solo el administrador o un encargado pueden ajustar el stock')
     const d = db()
     const actual = (d.stock ?? []).find(x => x.sucursalId === sucursalId && x.ingredienteId === ingredienteId)?.cantidad ?? 0
     let delta: number

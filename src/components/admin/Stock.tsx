@@ -13,7 +13,7 @@ const numero = (v: string) => (v.trim() === '' ? 0 : Math.max(0, Number(v.replac
 export function Stock() {
   const { sesion, sucursales, sucursalId, avisar, refrescarMenu } = useApp()
   const esAdmin = sesion?.rol === 'admin'
-  // Ajustar (conteo / decomiso): solo encargados y administrador
+  // Conteo (ajustar a lo contado): solo encargados y administrador. Decomiso: todos
   const puedeAjustar = !!sesion?.puedeDescontar
   const [local, setLocal] = useState(esAdmin ? sucursalId : sesion?.sucursalId ?? null)
   const [ingredientes, setIngredientes] = useState<Ingrediente[]>([])
@@ -94,7 +94,7 @@ export function Stock() {
                 <th className="px-3 py-2 font-medium">Ingrediente</th>
                 <th className="px-3 py-2 text-right font-medium">Stock</th>
                 <th className="px-3 py-2 text-right font-medium">Mínimo</th>
-                {puedeAjustar && <th className="px-3 py-2" />}
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-linea">
@@ -105,7 +105,7 @@ export function Stock() {
                   <td className="px-3 py-2 text-right">
                     <MinimoInput valor={f.minimo} unidad={unidadCantidad(f.i.unidad)} etiqueta={`Mínimo de ${f.i.nombre}`} onGuardar={v => guardarMinimo(f.i, v)} />
                   </td>
-                  {puedeAjustar && <td className="px-3 py-2 text-right"><Btn onClick={() => setAjustar(f.i)}>Ajustar</Btn></td>}
+                  <td className="px-3 py-2 text-right"><Btn onClick={() => setAjustar(f.i)}>{puedeAjustar ? 'Ajustar' : 'Decomiso'}</Btn></td>
                 </tr>
               ))}
               {!visibles.length && <tr><td colSpan={4} className="px-3 py-8 text-center text-gris">Nada para mostrar con ese filtro.</td></tr>}
@@ -121,8 +121,8 @@ export function Stock() {
         <IngresoModal sucursalId={local} ingredientes={ingredientes} productos={productos} onClose={() => setVerIngreso(false)}
           onListo={async () => { setVerIngreso(false); avisar('Mercadería ingresada'); await cargar(); await refrescarMenu() }} />
       )}
-      {ajustar && local && puedeAjustar && (
-        <AjusteModal sucursalId={local} ingrediente={ajustar} actual={de.get(ajustar.id)?.cantidad ?? 0} onClose={() => setAjustar(null)}
+      {ajustar && local && (
+        <AjusteModal soloDecomiso={!puedeAjustar} sucursalId={local} ingrediente={ajustar} actual={de.get(ajustar.id)?.cantidad ?? 0} onClose={() => setAjustar(null)}
           onListo={async () => { setAjustar(null); avisar('Stock actualizado'); await cargar() }} />
       )}
     </div>
@@ -277,9 +277,9 @@ function BuscarMercaderia({ ingredientes, productos, elegidos, onElegir }: {
   )
 }
 
-function AjusteModal({ sucursalId, ingrediente, actual, onClose, onListo }: { sucursalId: string; ingrediente: Ingrediente; actual: number; onClose: () => void; onListo: () => void }) {
+function AjusteModal({ sucursalId, ingrediente, actual, onClose, onListo, soloDecomiso }: { sucursalId: string; ingrediente: Ingrediente; actual: number; onClose: () => void; onListo: () => void; soloDecomiso?: boolean }) {
   const avisar = useApp(s => s.avisar)
-  const [tipo, setTipo] = useState<'ajuste' | 'decomiso'>('ajuste')
+  const [tipo, setTipo] = useState<'ajuste' | 'decomiso'>(soloDecomiso ? 'decomiso' : 'ajuste')
   const [cant, setCant] = useState('')
   const [motivo, setMotivo] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -294,18 +294,18 @@ function AjusteModal({ sucursalId, ingrediente, actual, onClose, onListo }: { su
   }
 
   return (
-    <Modal titulo={`Ajustar ${ingrediente.nombre}`} onClose={onClose} ancho="max-w-md"
+    <Modal titulo={soloDecomiso ? `Decomiso de ${ingrediente.nombre}` : `Ajustar ${ingrediente.nombre}`} onClose={onClose} ancho="max-w-md"
       pie={<div className="flex justify-end gap-2"><Btn onClick={onClose}>Cancelar</Btn><Btn tono="albahaca" disabled={enviando || cant.trim() === '' || (tipo === 'decomiso' && !base)} onClick={guardar}>Guardar</Btn></div>}>
       <div className="space-y-4 p-5">
         <p>Stock actual: <b>{formatCantidad(actual, ingrediente.unidad)}</b></p>
-        <div className="flex gap-1 rounded-xl bg-harina p-1">
+        {!soloDecomiso && <div className="flex gap-1 rounded-xl bg-harina p-1">
           {(['ajuste', 'decomiso'] as const).map(t => (
             <button key={t} onClick={() => setTipo(t)} aria-pressed={tipo === t}
               className={`h-10 flex-1 rounded-lg font-semibold ${tipo === t ? 'bg-superficie shadow-sm' : 'text-gris'}`}>
               {t === 'ajuste' ? 'Conté el stock' : 'Decomiso (se tiró)'}
             </button>
           ))}
-        </div>
+        </div>}
         <Campo label={tipo === 'ajuste' ? `Cantidad real contada (${unidadCantidad(ingrediente.unidad)})` : `Cantidad que se tiró (${unidadCantidad(ingrediente.unidad)})`}>
           <input id="ajuste-cant" autoFocus inputMode="decimal" value={cant} onChange={e => setCant(e.target.value)} className={`${inputCls} text-right font-semibold`} />
         </Campo>
