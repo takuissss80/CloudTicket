@@ -160,14 +160,20 @@ function parsearRappi(lineas: string[]): TicketLeido {
       if (n && !/rappi/i.test(n)) { t.cliente = n; break }
     }
   }
-  // Productos: entre "DETALLE ORDEN" y "Subtotal"/"Total", unidos en un solo texto
-  const iDet = limpias.findIndex(l => /detalle\s*orden/i.test(l))
-  let iFin = limpias.findIndex((l, i) => i > iDet && /^(sub\s*total|total|env[ií\S]{0,3}o|descuento|propina)/i.test(l))
+  // Productos: entre "DETALLE ORDEN" (comanda) o "Listado de productos" (detalle de la orden
+  // en la página de Rappi) y "Subtotal"/"Total"/"Descuentos", unidos en un solo texto
+  // (el texto puede venir cortado en renglones angostos: se mira cada renglón junto con el siguiente)
+  const conSig = (i: number) => `${limpias[i]} ${limpias[i + 1] ?? ''}`
+  let iDet = limpias.findIndex((l, i) => /detalle\s*orden/i.test(l) || /listado\s*de\s*productos/i.test(conSig(i)))
+  if (iDet >= 0 && !/detalle\s*orden|productos/i.test(limpias[iDet])) iDet++ // "Listado de" / "productos"
+  let iFin = limpias.findIndex((l, i) => i > iDet && /^(sub\s*total|total|env[ií\S]{0,3}o|descuentos?|propina)/i.test(l))
   if (iFin < 0) iFin = limpias.length
   if (iDet >= 0) {
     const cuerpo = limpias.slice(iDet + 1, iFin).join(' ').replace(/\s+/g, ' ')
-    for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*(.+?)\s*\$\s*([\d.,]+)/g)) {
-      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), precio: parsearMonto(m[3]) ?? undefined, extras: [] })
+    // Lo que viene después del precio y antes del próximo "1x" es el comentario del cliente
+    for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*(.+?)\s*\$\s*([\d.,]+)\s*(.*?)(?=\s*\b\d{1,3}\s*[xX×]\s|$)/g)) {
+      const nota = m[4].trim()
+      t.items.push({ cantidad: Number(m[1]), nombre: m[2].trim(), precio: parsearMonto(m[3]) ?? undefined, extras: nota ? [nota] : [] })
     }
     // Sin precios: igual se toman los productos
     if (!t.items.length) for (const m of cuerpo.matchAll(/(\d{1,3})\s*[xX×]\s*([^$]+?)(?=\s*\d{1,3}\s*[xX×]|$)/g)) {
