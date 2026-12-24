@@ -13,6 +13,8 @@ const numero = (v: string) => (v.trim() === '' ? 0 : Math.max(0, Number(v.replac
 export function Stock() {
   const { sesion, sucursales, sucursalId, avisar, refrescarMenu } = useApp()
   const esAdmin = sesion?.rol === 'admin'
+  // Ajustar (conteo / decomiso): solo encargados y administrador
+  const puedeAjustar = !!sesion?.puedeDescontar
   const [local, setLocal] = useState(esAdmin ? sucursalId : sesion?.sucursalId ?? null)
   const [ingredientes, setIngredientes] = useState<Ingrediente[]>([])
   const [stock, setStock] = useState<StockItem[] | null>(null)
@@ -92,7 +94,7 @@ export function Stock() {
                 <th className="px-3 py-2 font-medium">Ingrediente</th>
                 <th className="px-3 py-2 text-right font-medium">Stock</th>
                 <th className="px-3 py-2 text-right font-medium">Mínimo</th>
-                <th className="px-3 py-2" />
+                {puedeAjustar && <th className="px-3 py-2" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-linea">
@@ -103,7 +105,7 @@ export function Stock() {
                   <td className="px-3 py-2 text-right">
                     <MinimoInput valor={f.minimo} unidad={unidadCantidad(f.i.unidad)} etiqueta={`Mínimo de ${f.i.nombre}`} onGuardar={v => guardarMinimo(f.i, v)} />
                   </td>
-                  <td className="px-3 py-2 text-right"><Btn onClick={() => setAjustar(f.i)}>Ajustar</Btn></td>
+                  {puedeAjustar && <td className="px-3 py-2 text-right"><Btn onClick={() => setAjustar(f.i)}>Ajustar</Btn></td>}
                 </tr>
               ))}
               {!visibles.length && <tr><td colSpan={4} className="px-3 py-8 text-center text-gris">Nada para mostrar con ese filtro.</td></tr>}
@@ -119,7 +121,7 @@ export function Stock() {
         <IngresoModal sucursalId={local} ingredientes={ingredientes} productos={productos} onClose={() => setVerIngreso(false)}
           onListo={async () => { setVerIngreso(false); avisar('Mercadería ingresada'); await cargar(); await refrescarMenu() }} />
       )}
-      {ajustar && local && (
+      {ajustar && local && puedeAjustar && (
         <AjusteModal sucursalId={local} ingrediente={ajustar} actual={de.get(ajustar.id)?.cantidad ?? 0} onClose={() => setAjustar(null)}
           onListo={async () => { setAjustar(null); avisar('Stock actualizado'); await cargar() }} />
       )}
