@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Categoria, MapeoExterno, PedidoExterno, Producto } from '../types'
+import type { Categoria, Comanda, MapeoExterno, NuevaComanda, PedidoExterno, Producto } from '../types'
 import { repo } from '../data'
 import { mensajeError, useApp } from '../store/app'
 import { hora, money } from '../lib/format'
@@ -103,6 +103,7 @@ function ListaPedidos({ pedidos, onCambio }: { pedidos: PedidoExterno[]; onCambi
               {ver && (
                 <div className="space-y-3 border-t border-linea p-4">
                   {p.estado === 'error' && <Asociador pedido={p} onListo={() => intentar(() => repo.marcarPedidoExterno(p.id, 'pendiente'), 'Reintentando…')} />}
+                  {p.estado === 'importado' && <CorregirImportado pedido={p} comanda={c} />}
                   <details open={p.estado !== 'error'}>
                     <summary className="cursor-pointer text-sm font-semibold text-gris">Ticket capturado</summary>
                     <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-harina p-3 font-mono text-[13px] leading-snug whitespace-pre-wrap">{p.texto}</pre>
@@ -177,6 +178,72 @@ function Asociador({ pedido, onListo }: { pedido: PedidoExterno; onListo: () => 
           onChange={v => setEleccion(e => ({ ...e, [normalizar(i.nombre)]: v }))} />
       ))}
       <Btn tono="albahaca" disabled={!completo || guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar y cargar el pedido'}</Btn>
+    </div>
+  )
+}
+
+/** Pedido ya importado con algún producto mal asociado: se corrige la asociación (para siempre) y la comanda */
+function CorregirImportado({ pedido, comanda }: { pedido: PedidoExterno; comanda?: Comanda }) {
+  const { catalogo, avisar, sesion, refrescar } = useApp()
+  const [abierto, setAbierto] = useState(false)
+  const [mapeos, setMapeos] = useState<MapeoExterno[] | null>(null)
+  const [eleccion, setEleccion] = useState<Record<string, { productoId?: string; variante?: 'entera' | 'mitad'; ignorar?: boolean }>>({})
+  const [guardando, setGuardando] = useState(false)
+  useEffect(() => { if (abierto && !mapeos) repo.listMapeos().then(setMapeos).catch(() => setMapeos([])) }, [abierto, mapeos])
+  const items = useMemo(() => mapeos ? asociarItems(parsearTicket(pedido.texto).items, catalogo.productos, mapeos) : [], [mapeos, pedido.texto, catalogo.productos])
+  if (!sesion?.puedeDescontar) return null
+  if (!abierto) return <Btn onClick={() => setAbierto(true)}>Corregir productos</Btn>
+  if (!mapeos) return null
+  const valorDe = (i: ItemAsociado) => eleccion[normalizar(i.nombre)] ?? (i.ignorar ? { ignorar: true } : i.producto ? { productoId: i.producto.id, variante: i.variante } : {})
+  const completo = items.every(i => { const e = valorDe(i); return e.ignorar || e.productoId })
+  const editable = !!comanda // solo comandas de la caja abierta
+
+  const guardar = async () => {
+    setGuardando(true)
+    try {
+      const nuevos: MapeoExterno[] = [...mapeos]
+      for (const i of items) {
+        const e = valorDe(i)
+        const cambio = e.ignorar ? !i.ignorar : e.productoId !== i.producto?.id || (e.variante ?? undefined) !== (i.variante ?? undefined)
+        if (!cambio) continue
+        const m = { canal: 'pedidosya' as const, texto: normalizar(i.nombre), productoId: e.productoId, variante: e.variante, ignorar: !!e.ignorar }
+        await repo.guardarMapeo(m)
+        const k = nuevos.findIndex(x => x.texto === m.texto)
+        if (k >= 0) nuevos[k] = { ...nuevos[k], ...m }; else nuevos.push(m as MapeoExterno)
+      }
+      if (comanda) {
+        const r = interpretarPedido(pedido.texto, catalogo.productos, nuevos)
+        if (r.error || !r.importacion) throw new Error(r.error ?? 'No se pudo volver a leer el pedido')
+        const imp = r.importacion
+        const datos: NuevaComanda = {
+          ...comanda,
+          items: imp.items.map((x, n) => ({ id: `c${n}`, productoId: x.productoId, descripcion: x.descripcion, variante: x.variante, cantidad: x.cantidad, precioUnit: x.precioUnit, nota: x.nota, componentes: [] })),
+          subtotal: imp.subtotal, descuento: imp.descuento, adicional: imp.adicional, total: imp.total,
+          pagos: comanda.estado === 'anulada' ? comanda.pagos : imp.pagos,
+        }
+        await repo.actualizarComanda(comanda.id, datos)
+        await refrescar()
+        avisar(`Comanda #${comanda.numero} corregida. La próxima vez se asocian solos`)
+      } else {
+        avisar('Asociación corregida: la próxima vez se reconocen bien. La comanda es de una caja cerrada y no se cambia')
+      }
+      setAbierto(false); setMapeos(null); setEleccion({})
+    } catch (e) { avisar(mensajeError(e), 'error') }
+    setGuardando(false)
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl bg-harina p-4">
+      <p className="font-semibold">Elegí a qué producto de tu menú corresponde cada uno (se guarda para siempre):</p>
+      {!editable && <p className="text-[15px] text-gris">La comanda es de una caja cerrada: se corrige la asociación para los próximos pedidos, pero esta comanda queda como está.</p>}
+      {items.map(i => (
+        <FilaAsociar key={i.nombre} item={i} productos={catalogo.productos} valor={valorDe(i)}
+          onChange={v => setEleccion(e => ({ ...e, [normalizar(i.nombre)]: v }))} />
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Btn tono="albahaca" disabled={!completo || guardando} onClick={guardar}>{guardando ? 'Guardando…' : editable ? 'Guardar y corregir la comanda' : 'Guardar asociación'}</Btn>
+        <Btn tono="fantasma" onClick={() => { setAbierto(false); setEleccion({}) }}>Cancelar</Btn>
+      </div>
     </div>
   )
 }
