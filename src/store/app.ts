@@ -418,8 +418,8 @@ export const useApp = create<AppState>((set, get) => {
 
     async anular(c) {
       try {
+        // Ya no se imprime aviso de anulación
         await repo.cambiarEstado(c.id, 'anulada')
-        await encolar({ ...c, estado: 'anulada' }, 'anulacion')
         get().avisar(`Comanda #${c.numero} anulada`)
         await get().refrescar()
       } catch (e) { fallo(e) }

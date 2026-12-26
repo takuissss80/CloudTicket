@@ -131,7 +131,7 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
       {confirmarAnular && (
         <Confirmar
           texto={`¿Anular la comanda #${c.numero}?`}
-          detalle="Se marca como anulada y se imprime un aviso de anulación para la cocina."
+          detalle="Se marca como anulada y deja de sumar en la caja. No se imprime nada."
           accion="Anular comanda"
           onNo={() => setConfirmarAnular(false)}
           onSi={() => { setConfirmarAnular(false); anular(c); onClose() }}
