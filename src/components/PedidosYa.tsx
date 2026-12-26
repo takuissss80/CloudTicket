@@ -139,17 +139,22 @@ function Asociador({ pedido, onListo }: { pedido: PedidoExterno; onListo: () => 
   useEffect(() => { repo.listMapeos().then(setMapeos).catch(() => setMapeos([])) }, [])
 
   const items = useMemo(() => mapeos ? asociarItems(parsearTicket(pedido.texto).items, catalogo.productos, mapeos) : [], [mapeos, pedido.texto, catalogo.productos])
-  const sinReconocer = faltantes(items)
+  const faltan = faltantes(items)
+  // Si acá se reconocen pero el servidor no pudo (ej.: nombre parecido), se confirman a mano:
+  // al guardarlos quedan asociados y el servidor ya los toma siempre
+  const confirmar = !faltan.length
+  const sinReconocer = confirmar ? items.filter(i => !i.ignorar && i.producto && i.como !== 'asociado') : faltan
+  const valorDe = (i: ItemAsociado) => eleccion[normalizar(i.nombre)] ?? (confirmar && i.producto ? { productoId: i.producto.id, variante: i.variante } : {})
   if (!mapeos) return null
   if (!items.length) return <p className="rounded-lg bg-tomate-claro p-3 text-[15px] text-tomate">{pedido.error ?? 'No se encontraron productos en el ticket.'} Si el formato del ticket es distinto, mandame una foto para ajustar la lectura.</p>
   if (!sinReconocer.length) return <p className="rounded-lg bg-tomate-claro p-3 text-[15px] text-tomate">{pedido.error}</p>
 
-  const completo = sinReconocer.every(i => { const e = eleccion[normalizar(i.nombre)]; return e?.ignorar || e?.productoId })
+  const completo = sinReconocer.every(i => { const e = valorDe(i); return e.ignorar || e.productoId })
   const guardar = async () => {
     setGuardando(true)
     try {
       for (const i of sinReconocer) {
-        const e = eleccion[normalizar(i.nombre)]
+        const e = valorDe(i)
         await repo.guardarMapeo({ canal: 'pedidosya', texto: normalizar(i.nombre), productoId: e.productoId, variante: e.variante, ignorar: !!e.ignorar })
       }
       avisar('Productos asociados: la próxima vez se reconocen solos')
@@ -160,9 +165,11 @@ function Asociador({ pedido, onListo }: { pedido: PedidoExterno; onListo: () => 
 
   return (
     <div className="space-y-3 rounded-xl bg-tomate-claro/60 p-4">
-      <p className="font-semibold">Estos productos de PedidosYa no se reconocieron. Elegí a cuál de tu menú corresponden (se guarda para siempre):</p>
+      <p className="font-semibold">{confirmar
+        ? 'Estos productos no se pudieron cargar solos. Confirmá (o cambiá) a cuál de tu menú corresponden (se guarda para siempre):'
+        : 'Estos productos de PedidosYa no se reconocieron. Elegí a cuál de tu menú corresponden (se guarda para siempre):'}</p>
       {sinReconocer.map(i => (
-        <FilaAsociar key={i.nombre} item={i} productos={catalogo.productos} valor={eleccion[normalizar(i.nombre)] ?? {}}
+        <FilaAsociar key={i.nombre} item={i} productos={catalogo.productos} valor={valorDe(i)}
           onChange={v => setEleccion(e => ({ ...e, [normalizar(i.nombre)]: v }))} />
       ))}
       <Btn tono="albahaca" disabled={!completo || guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar y cargar el pedido'}</Btn>
