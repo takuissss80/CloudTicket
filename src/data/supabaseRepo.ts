@@ -805,6 +805,11 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       await reemplazarDetalle(id, d)
       return getComanda(id)
     },
+    async restaurarComanda(id) {
+      const r = await sb.rpc('restaurar_comanda', { p_comanda: id })
+      if (r.error && /restaurar_comanda/.test(r.error.message)) throw new Error('Falta correr la migración 0048 en Supabase')
+      ok(r)
+    },
     async cambiarEstado(id, estado) { ok(await sb.from('comandas').update({ estado }).eq('id', id)) },
     async marcarCobrada(id, cobrada, pagos) {
       if (pagos?.length) {

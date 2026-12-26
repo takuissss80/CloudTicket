@@ -1329,6 +1329,13 @@ export const localRepo: Repo = {
     return comanda.id
   },
 
+  async restaurarComanda(id) {
+    const c = db().comandas.find(x => x.id === id)
+    if (!c || c.estado !== 'anulada') throw new Error('La comanda no está anulada')
+    if (!ses().puedeDescontar) throw new Error('Solo el administrador o un encargado pueden deshacer una anulación')
+    c.estado = 'entregado'
+    guardar()
+  },
   async marcarPedidoExterno(id, estado, error, datos) {
     const pe = (db().pedidosExternos ?? []).find(p => p.id === id)
     if (!pe) return

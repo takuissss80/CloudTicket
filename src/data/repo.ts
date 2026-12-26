@@ -224,6 +224,8 @@ export interface Repo {
   listPedidosExternos(sucursalId: string, limit?: number): Promise<PedidoExterno[]>
   /** Crea la comanda en una sola operación. null si era un pedido repetido. */
   importarPedidoExterno(id: string, datos: ImportacionPedido): Promise<string | null>
+  /** Deshace la anulación: vuelve a como estaba (estado, cobro, pagos y stock) */
+  restaurarComanda(id: string): Promise<void>
   marcarPedidoExterno(id: string, estado: 'pendiente' | 'error' | 'ignorado', error?: string, datos?: unknown): Promise<void>
   listMapeos(): Promise<MapeoExterno[]>
   guardarMapeo(m: Omit<MapeoExterno, 'id'>): Promise<void>

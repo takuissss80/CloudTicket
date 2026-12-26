@@ -12,13 +12,14 @@ import { Btn, Campo, Confirmar, Modal, inputCls } from './ui'
 import { TicketPreview } from './TicketPreview'
 
 export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comanda; onClose: () => void; onAccion: (a: AccionTablero) => void }) {
-  const { reimprimir, anular, marcarCobrada, impresoras, catalogo, printJobs, sesion, pasarACocina, volverACocina } = useApp()
+  const { reimprimir, anular, restaurar, marcarCobrada, impresoras, catalogo, printJobs, sesion, pasarACocina, volverACocina } = useApp()
   const cocina = useCocinaActiva()
   // Modificar y anular: solo admin o encargado
   const encargado = !!sesion?.puedeDescontar
   const sucursal = useNombreLocal()
   const editar = usePedido(s => s.editar)
   const [confirmarAnular, setConfirmarAnular] = useState(false)
+  const [confirmarRestaurar, setConfirmarRestaurar] = useState(false)
   // Pasar de mostrador a delivery o al revés: cualquier usuario del local
   const [cambiarTipo, setCambiarTipo] = useState(false)
   const c = comanda
@@ -42,6 +43,7 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
       pie={
         <div className="flex flex-wrap items-center gap-2">
           {!anulada && encargado && <Btn tono="fantasma" className="text-tomate" onClick={() => setConfirmarAnular(true)}>Anular</Btn>}
+          {anulada && encargado && <Btn tono="albahaca" onClick={() => setConfirmarRestaurar(true)}>Deshacer anulación</Btn>}
           {!anulada && !encargado && <span className="text-sm text-gris">Para modificar o anular, pedíselo a un encargado.</span>}
           <div className="ml-auto flex flex-wrap gap-2">
             {!anulada && encargado && <Btn onClick={() => { editar(c); onClose() }}>Editar pedido</Btn>}
@@ -128,6 +130,15 @@ export function ComandaDetalle({ comanda, onClose, onAccion }: { comanda: Comand
       {cambiarTipo && (c.tipo === 'mostrador'
         ? <PasarADelivery comanda={c} onClose={() => setCambiarTipo(false)} onHecho={onClose} />
         : <PasarAMostrador comanda={c} onClose={() => setCambiarTipo(false)} onHecho={onClose} />)}
+      {confirmarRestaurar && (
+        <Confirmar
+          texto={`¿Deshacer la anulación de la comanda #${c.numero}?`}
+          detalle="Vuelve a como estaba antes de anularla: suma otra vez en la caja, con su forma de pago, y se descuenta el stock. No se imprime nada."
+          accion="Deshacer anulación" tono="albahaca"
+          onNo={() => setConfirmarRestaurar(false)}
+          onSi={async () => { setConfirmarRestaurar(false); if (await restaurar(c)) onClose() }}
+        />
+      )}
       {confirmarAnular && (
         <Confirmar
           texto={`¿Anular la comanda #${c.numero}?`}

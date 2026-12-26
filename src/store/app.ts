@@ -71,6 +71,7 @@ interface AppState {
   cargarRepartidores(): Promise<void>
   reimprimir(c: Comanda): Promise<void>
   anular(c: Comanda): Promise<void>
+  restaurar(c: Comanda): Promise<boolean>
   imprimirPrueba(i: Impresora): Promise<void>
   marcarAgotado(productoId: string, agotado: boolean): Promise<void>
   avisar(texto: string, tipo?: Toast['tipo']): void
@@ -423,6 +424,15 @@ export const useApp = create<AppState>((set, get) => {
         get().avisar(`Comanda #${c.numero} anulada`)
         await get().refrescar()
       } catch (e) { fallo(e) }
+    },
+
+    async restaurar(c) {
+      try {
+        await repo.restaurarComanda(c.id)
+        get().avisar(`Comanda #${c.numero} restaurada: vuelve a sumar en la caja`)
+        await get().refrescar()
+        return true
+      } catch (e) { fallo(e); return false }
     },
 
     async imprimirPrueba(i) {
