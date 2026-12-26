@@ -887,6 +887,8 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       // el procesador automático no pisa uno que ya se importó
       if (estado === 'error') q = q.in('estado', ['pendiente', 'procesando', 'error'])
       ok(await q)
+      // Reintentar: que lo procese el servidor ya (si falla, lo toma la web en el próximo ciclo)
+      if (estado === 'pendiente') await sb.functions.invoke('pedidosya', { body: { id } }).catch(() => {})
     },
     async listMapeos() {
       return (ok(await sb.from('mapeos_externos').select('*').order('texto')) as Row[]).map((m): MapeoExterno => ({

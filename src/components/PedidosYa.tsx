@@ -147,7 +147,11 @@ function Asociador({ pedido, onListo }: { pedido: PedidoExterno; onListo: () => 
   const valorDe = (i: ItemAsociado) => eleccion[normalizar(i.nombre)] ?? (confirmar && i.producto ? { productoId: i.producto.id, variante: i.variante } : {})
   if (!mapeos) return null
   if (!items.length) return <p className="rounded-lg bg-tomate-claro p-3 text-[15px] text-tomate">{pedido.error ?? 'No se encontraron productos en el ticket.'} Si el formato del ticket es distinto, mandame una foto para ajustar la lectura.</p>
-  if (!sinReconocer.length) return <p className="rounded-lg bg-tomate-claro p-3 text-[15px] text-tomate">{pedido.error}</p>
+  if (!sinReconocer.length) return (
+    <p className="rounded-lg bg-albahaca-claro p-3 text-[15px]">
+      Ahora todos los productos de este pedido ya se reconocen (se asociaron después de que llegó). Tocá <b>Reintentar</b> para cargarlo.
+    </p>
+  )
 
   const completo = sinReconocer.every(i => { const e = valorDe(i); return e.ignorar || e.productoId })
   const guardar = async () => {
