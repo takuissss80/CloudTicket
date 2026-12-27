@@ -86,6 +86,10 @@ function parsearTicket(texto) {
       continue;
     }
     const item = leerItem(l);
+    if (item && !item.precio && /:\s*$/.test(item.nombre)) {
+      empezo = true;
+      continue;
+    }
     if (item) {
       t.items.push(item);
       empezo = true;

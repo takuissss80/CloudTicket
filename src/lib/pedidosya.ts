@@ -122,6 +122,8 @@ export function parsearTicket(texto: string): TicketLeido {
       continue
     }
     const item = leerItem(l)
+    // "1 x EMPANADAS A ELECCION:" sin precio es el título de lo que sigue (los gustos), no un producto
+    if (item && !item.precio && /:\s*$/.test(item.nombre)) { empezo = true; continue }
     if (item) { t.items.push(item); empezo = true; continue }
     // Mercado Pago corta los nombres largos en dos renglones:
     //   "1 xCanasta Jamón Y" / "Morron"  →  "Canasta Jamón Y Morron"
