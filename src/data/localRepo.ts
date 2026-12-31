@@ -909,6 +909,23 @@ export const localRepo: Repo = {
     guardar()
   },
 
+  async eliminarCaja(id) {
+    if (ses().rol !== 'admin') throw new Error('Solo el administrador puede eliminar cajas')
+    const d = db()
+    const c = d.cajas.find(x => x.id === id)
+    if (!c) throw new Error('Caja inexistente')
+    const delLocal = d.cajas.filter(x => x.sucursalId === c.sucursalId).sort((a, b) => b.abiertaAt.localeCompare(a.abiertaAt))
+    if (delLocal[0]?.id !== id) throw new Error('Solo se puede eliminar la última caja del local')
+    const ant = delLocal[1]
+    const coms = d.comandas.filter(x => x.cajaId === id), movs = (d.movimientos ?? []).filter(x => x.cajaId === id)
+    if ((coms.length || movs.length) && !ant) throw new Error('Esta caja tiene comandas y no hay una caja anterior adonde pasarlas')
+    coms.forEach(x => { x.cajaId = ant!.id }); movs.forEach(x => { x.cajaId = ant!.id })
+    d.cajas = d.cajas.filter(x => x.id !== id)
+    const reabrir = !!(coms.length || movs.length)
+    if (reabrir && ant) { ant.estado = 'abierta'; ant.cerradaAt = undefined; ant.totales = undefined; ant.dineroCierre = undefined; ant.diferencia = undefined }
+    guardar()
+    return { comandas: coms.length, movimientos: movs.length, anteriorReabierta: reabrir }
+  },
   async reabrirCaja(id) {
     const d = db()
     const c = d.cajas.find(x => x.id === id && x.estado === 'cerrada')

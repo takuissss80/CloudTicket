@@ -26,6 +26,19 @@ export function HistorialPanel({ sucursalId, onReabierta }: { sucursalId: string
   }, [sucursalId, avisar])
   useEffect(() => { setCajas(null); setSel(null); cargar() }, [cargar])
 
+  const esAdmin = useApp(s => s.sesion?.rol === 'admin')
+  const eliminar = async (c: Caja) => {
+    try {
+      const r = await repo.eliminarCaja(c.id)
+      avisar(r.comandas || r.movimientos
+        ? `Caja eliminada. Sus ${r.comandas} comandas pasaron a la caja anterior, que quedó abierta`
+        : 'Caja eliminada. Si hace falta, ahora podés reabrir la caja anterior')
+      if (sucursalId === localActivo) await refrescar()
+      setSel(null)
+      await cargar()
+    } catch (e) { avisar(mensajeError(e), 'error') }
+  }
+
   const reabrir = async (c: Caja) => {
     try {
       await repo.reabrirCaja(c.id)
@@ -45,7 +58,7 @@ export function HistorialPanel({ sucursalId, onReabierta }: { sucursalId: string
           <h2 className="font-cond text-2xl font-bold">Caja {sel.turno.toLowerCase()}, {fechaLarga(sel.abiertaAt)}</h2>
         </div>
         <DetalleCaja caja={sel} delLocalActual={sucursalId === sucursalActual} esUltima={cajas?.[0]?.id === sel.id} hayAbierta={!!cajas?.some(c => c.estado === 'abierta')}
-          onReabrir={() => reabrir(sel)} />
+          onReabrir={() => reabrir(sel)} onEliminar={esAdmin ? () => eliminar(sel) : undefined} />
       </div>
     )
   }
@@ -111,7 +124,7 @@ export function HistorialCajas({ onClose }: { onClose: () => void }) {
   )
 }
 
-function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: { caja: Caja; esUltima: boolean; hayAbierta: boolean; onReabrir: () => void; delLocalActual: boolean }) {
+function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, onEliminar, delLocalActual }: { caja: Caja; esUltima: boolean; hayAbierta: boolean; onReabrir: () => void; onEliminar?: () => void; delLocalActual: boolean }) {
   const avisar = useApp(s => s.avisar)
   const imprimirCierre = useApp(s => s.imprimirCierre)
   const imprimirMovimiento = useApp(s => s.imprimirMovimiento)
@@ -122,6 +135,7 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
   const [pestana, setPestana] = useState<'resumen' | 'comandas' | 'movimientos'>('resumen')
   const [viendo, setViendo] = useState<Comanda | null>(null)
   const [confirmar, setConfirmar] = useState(false)
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false)
 
   useEffect(() => {
     Promise.all([repo.listComandas(caja.id), repo.listMovimientos(caja.id)])
@@ -154,6 +168,7 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
             </Btn>
           )}
           {puedeReabrir && <Btn className="mt-1" onClick={() => setConfirmar(true)}>Reabrir esta caja</Btn>}
+          {onEliminar && esUltima && <Btn tono="tomate" className="mt-1" onClick={() => setConfirmarEliminar(true)}>Eliminar caja</Btn>}
         </div>
       </section>
 
@@ -190,6 +205,14 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, delLocalActual }: 
 
       {viendo && <VerComanda c={viendo} onClose={() => setViendo(null)} />}
 
+      {confirmarEliminar && onEliminar && (
+        <Confirmar texto="¿Eliminar esta caja?"
+          detalle={comandas.length || movimientos.length
+            ? `Tiene ${comandas.length} comandas y ${movimientos.length} movimientos: no se pierden, pasan a la caja anterior del local, que queda abierta para seguir y cerrarla de nuevo. La caja se borra y no se puede deshacer.`
+            : 'No tiene comandas ni movimientos. La caja se borra y no se puede deshacer. Después podés reabrir la caja anterior.'}
+          accion="Eliminar caja" tono="tomate" onNo={() => setConfirmarEliminar(false)}
+          onSi={() => { setConfirmarEliminar(false); onEliminar() }} />
+      )}
       {confirmar && (
         <Confirmar texto="¿Reabrir esta caja?" detalle="Seguís en la misma caja con la misma numeración. El cierre se borra y lo hacés de nuevo al terminar."
           accion="Reabrir caja" tono="pizarra" onNo={() => setConfirmar(false)}

@@ -661,6 +661,12 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
     async cambiarDineroInicial(id, monto) {
       ok(await sb.rpc('cambiar_dinero_inicial', { p_caja: id, p_monto: monto }))
     },
+    async eliminarCaja(id) {
+      const r = await sb.rpc('eliminar_caja', { p_caja: id })
+      if (r.error && /eliminar_caja/.test(r.error.message)) throw new Error('Falta correr la migración 0049 en Supabase')
+      const d = ok(r) as Row
+      return { comandas: Number(d.comandas ?? 0), movimientos: Number(d.movimientos ?? 0), anteriorReabierta: !!d.anterior_reabierta }
+    },
     async reabrirCaja(id) {
       ok(await sb.rpc('reabrir_caja', { p_caja: id }))
     },

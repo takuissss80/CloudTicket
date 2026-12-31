@@ -188,6 +188,8 @@ export interface Repo {
   /** Cierra guardando los totales, el efectivo contado y la diferencia */
   cerrarCaja(id: string, dineroCierre: number, observaciones?: string): Promise<void>
   /** Solo la última caja del local y si no hay otra abierta */
+  /** Solo admin: borra la última caja del local; sus comandas pasan a la anterior (que se reabre) */
+  eliminarCaja(id: string): Promise<{ comandas: number; movimientos: number; anteriorReabierta: boolean }>
   reabrirCaja(id: string): Promise<void>
   /** Corrige el dinero al inicio de la caja abierta (admin o encargado) */
   cambiarDineroInicial(id: string, monto: number): Promise<void>
