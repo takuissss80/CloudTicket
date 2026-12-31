@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Caja, Comanda, MovimientoCaja } from '../types'
+import type { Caja, Comanda, FormaPago, MovimientoCaja, Pago } from '../types'
 import { FORMAS_PAGO } from '../types'
 import { repo } from '../data'
 import { mensajeError, useApp, useNombreLocal } from '../store/app'
 import { calcularTotales } from '../lib/caja'
 import { etiquetaEstado } from '../lib/estados'
 import { hora, money } from '../lib/format'
-import { Btn, Confirmar, Modal } from './ui'
+import { Btn, Confirmar, Modal, inputBase } from './ui'
 import { construirTicket } from '../lib/ticket'
 import { TicketPreview } from './TicketPreview'
 import { ListaMovimientos, ResumenCaja, fechaLarga } from './Caja'
@@ -20,6 +20,7 @@ export function HistorialPanel({ sucursalId, onReabierta }: { sucursalId: string
   const { avisar, refrescar, sucursalId: localActivo } = useApp()
   const [cajas, setCajas] = useState<Caja[] | null>(null)
   const [sel, setSel] = useState<Caja | null>(null)
+  const [version, setVersion] = useState(0)
 
   const cargar = useCallback(async () => {
     try { setCajas(await repo.listCajas(sucursalId, 90)) } catch (e) { avisar(mensajeError(e), 'error') }
@@ -57,7 +58,10 @@ export function HistorialPanel({ sucursalId, onReabierta }: { sucursalId: string
           <Btn onClick={() => setSel(null)}>Volver a la lista</Btn>
           <h2 className="font-cond text-2xl font-bold">Caja {sel.turno.toLowerCase()}, {fechaLarga(sel.abiertaAt)}</h2>
         </div>
-        <DetalleCaja caja={sel} delLocalActual={sucursalId === sucursalActual} esUltima={cajas?.[0]?.id === sel.id} hayAbierta={!!cajas?.some(c => c.estado === 'abierta')}
+        <DetalleCaja key={`${sel.id}-${version}`} caja={sel} onCorregida={async () => {
+          const l = await repo.listCajas(sucursalId, 90); setCajas(l); setSel(l.find(x => x.id === sel.id) ?? null); setVersion(v => v + 1)
+          if (sucursalId === localActivo) await refrescar()
+        }} delLocalActual={sucursalId === sucursalActual} esUltima={cajas?.[0]?.id === sel.id} hayAbierta={!!cajas?.some(c => c.estado === 'abierta')}
           onReabrir={() => reabrir(sel)} onEliminar={esAdmin ? () => eliminar(sel) : undefined} />
       </div>
     )
@@ -124,7 +128,8 @@ export function HistorialCajas({ onClose }: { onClose: () => void }) {
   )
 }
 
-function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, onEliminar, delLocalActual }: { caja: Caja; esUltima: boolean; hayAbierta: boolean; onReabrir: () => void; onEliminar?: () => void; delLocalActual: boolean }) {
+function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, onEliminar, onCorregida, delLocalActual }: { caja: Caja; esUltima: boolean; hayAbierta: boolean; onReabrir: () => void; onEliminar?: () => void; onCorregida?: () => void; delLocalActual: boolean }) {
+  const esAdmin = useApp(s => s.sesion?.rol === 'admin')
   const avisar = useApp(s => s.avisar)
   const imprimirCierre = useApp(s => s.imprimirCierre)
   const imprimirMovimiento = useApp(s => s.imprimirMovimiento)
@@ -203,7 +208,8 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, onEliminar, delLoc
         ) : <p className="py-6 text-center text-gris">Esta caja no tuvo comandas.</p>
       )}
 
-      {viendo && <VerComanda c={viendo} onClose={() => setViendo(null)} />}
+      {viendo && <VerComanda c={viendo} onClose={() => setViendo(null)}
+        corregible={esAdmin && caja.estado === 'cerrada'} onCorregida={() => { setViendo(null); onCorregida?.() }} />}
 
       {confirmarEliminar && onEliminar && (
         <Confirmar texto="¿Eliminar esta caja?"
@@ -223,7 +229,8 @@ function DetalleCaja({ caja, esUltima, hayAbierta, onReabrir, onEliminar, delLoc
 }
 
 /** El pedido de una caja ya cerrada: solo para ver (sin editar ni cambiar estados) */
-function VerComanda({ c, onClose }: { c: Comanda; onClose: () => void }) {
+function VerComanda({ c, onClose, corregible, onCorregida }: { c: Comanda; onClose: () => void; corregible?: boolean; onCorregida?: () => void }) {
+  const [corrigiendo, setCorrigiendo] = useState(false)
   const { impresoras, catalogo } = useApp()
   const sucursal = useNombreLocal()
   const imp = impresoras[0]
@@ -263,10 +270,68 @@ function VerComanda({ c, onClose }: { c: Comanda; onClose: () => void }) {
               : <p className="py-1 text-gris">Sin pagos registrados</p>}
             <div className="flex justify-between border-t border-linea pt-2 font-cond text-2xl font-bold"><span>Total</span><span>{money(c.total)}</span></div>
           </div>
+          {corregible && c.estado !== 'anulada' && (corrigiendo
+            ? <CorregirPagos c={c} onCancelar={() => setCorrigiendo(false)} onListo={() => onCorregida?.()} />
+            : <Btn onClick={() => setCorrigiendo(true)}>Corregir forma de pago</Btn>)}
           {c.observaciones && <p className="rounded-xl bg-muzza-claro px-4 py-2"><b>Obs:</b> {c.observaciones}</p>}
         </div>
         <TicketPreview lineas={ticket} ancho={imp?.ancho ?? 48} />
       </div>
     </Modal>
+  )
+}
+
+/** Admin: cambiar la forma de pago de una comanda de una caja cerrada; el cierre se recalcula */
+function CorregirPagos({ c, onCancelar, onListo }: { c: Comanda; onCancelar: () => void; onListo: () => void }) {
+  const avisar = useApp(s => s.avisar)
+  const formas = FORMAS_PAGO.filter(f => !['pedidosya', 'rappi'].includes(f.key) || c.pagos.some(p => p.forma === f.key))
+  const [pagos, setPagos] = useState<Pago[]>(c.pagos.length ? c.pagos.map(p => ({ forma: p.forma, monto: p.monto })) : [{ forma: 'efectivo', monto: c.total }])
+  const [arrastrar, setArrastrar] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const suma = pagos.reduce((a, p) => a + (p.monto || 0), 0)
+  const efvo = (l: Pago[]) => l.filter(p => p.forma === 'efectivo').reduce((a, p) => a + (p.monto || 0), 0)
+  const difEfvo = efvo(pagos) - efvo(c.pagos)
+  const cuadra = Math.abs(suma - c.total) < 0.5
+  const set = (i: number, v: Partial<Pago>) => setPagos(l => l.map((p, k) => (k === i ? { ...p, ...v } : p)))
+  const guardar = async () => {
+    setGuardando(true)
+    try {
+      const r = await repo.corregirPagos(c.id, pagos.filter(p => p.monto > 0), arrastrar)
+      avisar(r.diferenciaEfectivo
+        ? `Forma de pago corregida. El efectivo de la caja ${r.diferenciaEfectivo > 0 ? 'sube' : 'baja'} ${money(Math.abs(r.diferenciaEfectivo))}${arrastrar ? ' (también el inicio de la caja siguiente)' : ''}`
+        : 'Forma de pago corregida')
+      onListo()
+    } catch (e) { avisar(mensajeError(e), 'error') }
+    setGuardando(false)
+  }
+  return (
+    <div className="space-y-2 rounded-xl bg-harina p-4 ring-1 ring-linea">
+      <p className="font-semibold">Corregir forma de pago</p>
+      {pagos.map((p, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <select aria-label="Forma de pago" value={p.forma} onChange={e => set(i, { forma: e.target.value as FormaPago })} className={`${inputBase} h-10 flex-1`}>
+            {formas.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+          <input aria-label="Monto" inputMode="decimal" value={p.monto || ''} onChange={e => set(i, { monto: Number(e.target.value.replace(/\./g, '').replace(',', '.')) || 0 })}
+            className={`${inputBase} h-10 w-32 text-right`} />
+          {pagos.length > 1 && <button type="button" aria-label="Quitar pago" className="px-2 text-xl text-gris hover:text-tomate" onClick={() => setPagos(l => l.filter((_, k) => k !== i))}>×</button>}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-3 text-[15px]">
+        <button type="button" className="font-semibold text-pizarra hover:underline" onClick={() => setPagos(l => [...l, { forma: 'mercado_pago', monto: Math.max(0, c.total - suma) }])}>+ Dividir pago</button>
+        <span className={`ml-auto font-semibold ${cuadra ? 'text-albahaca' : 'text-tomate'}`}>{cuadra ? 'Suma el total' : `Faltan ${money(c.total - suma)}`}</span>
+      </div>
+      {difEfvo !== 0 && (
+        <label className="flex cursor-pointer items-start gap-2 text-[15px]">
+          <input type="checkbox" className="mt-0.5 size-5 accent-albahaca" checked={arrastrar} onChange={e => setArrastrar(e.target.checked)} />
+          <span>Ajustar también el dinero inicial de la caja siguiente ({difEfvo > 0 ? '+' : '−'}{money(Math.abs(difEfvo))})</span>
+        </label>
+      )}
+      <p className="text-sm text-gris">El cierre de esta caja se recalcula (teórico y diferencia). El dinero contado al cerrar no cambia. No se imprime nada.</p>
+      <div className="flex gap-2">
+        <Btn tono="albahaca" disabled={!cuadra || guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar'}</Btn>
+        <Btn tono="fantasma" onClick={onCancelar}>Cancelar</Btn>
+      </div>
+    </div>
   )
 }

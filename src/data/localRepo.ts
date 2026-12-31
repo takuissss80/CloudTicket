@@ -926,6 +926,15 @@ export const localRepo: Repo = {
     guardar()
     return { comandas: coms.length, movimientos: movs.length, anteriorReabierta: reabrir }
   },
+  async corregirPagos(comandaId, pagos) {
+    if (ses().rol !== 'admin') throw new Error('Solo el administrador puede corregir comandas de cajas cerradas')
+    const c = db().comandas.find(x => x.id === comandaId)
+    if (!c) throw new Error('Comanda inexistente')
+    const antes = c.pagos.filter(p => p.forma === 'efectivo').reduce((a, p) => a + p.monto, 0)
+    c.pagos = pagos.map(p => ({ ...p })); c.cobrada = true
+    guardar()
+    return { diferenciaEfectivo: c.pagos.filter(p => p.forma === 'efectivo').reduce((a, p) => a + p.monto, 0) - antes }
+  },
   async reabrirCaja(id) {
     const d = db()
     const c = d.cajas.find(x => x.id === id && x.estado === 'cerrada')

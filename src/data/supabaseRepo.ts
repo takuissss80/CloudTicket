@@ -667,6 +667,12 @@ export function crearSupabaseRepo(url: string, anonKey: string, opciones?: { hea
       const d = ok(r) as Row
       return { comandas: Number(d.comandas ?? 0), movimientos: Number(d.movimientos ?? 0), anteriorReabierta: !!d.anterior_reabierta }
     },
+    async corregirPagos(comandaId, pagos, arrastrar) {
+      const r = await sb.rpc('corregir_pagos_comanda', { p_comanda: comandaId, p_pagos: pagos.map(p => ({ forma: p.forma, monto: p.monto })), p_arrastrar: arrastrar })
+      if (r.error && /corregir_pagos_comanda/.test(r.error.message)) throw new Error('Falta correr la migración 0050 en Supabase')
+      const d = ok(r) as Row
+      return { diferenciaEfectivo: Number(d.diferencia_efectivo ?? 0) }
+    },
     async reabrirCaja(id) {
       ok(await sb.rpc('reabrir_caja', { p_caja: id }))
     },
